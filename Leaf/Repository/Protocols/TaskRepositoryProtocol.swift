@@ -17,4 +17,5 @@ protocol TaskRepositoryProtocol {
     func completeTask(id: CKRecord.ID) async throws -> CKRecord
     func editTask(id: CKRecord.ID, to newTitle: String) async throws -> CKRecord
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID
+    func registerHouseholdSubscriptions() async throws
 }

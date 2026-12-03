@@ -151,6 +151,29 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return try await household.database.deleteRecord(withID: id)
     }
     
+    private func registerSubscription(in database: CKDatabase, id: String) async throws {
+        
+        let exists = try await database.allSubscriptions()
+        
+        if exists.contains(where: { $0.subscriptionID == id }) {
+            return
+        }
+        
+        let subscription = CKDatabaseSubscription(subscriptionID: id)
+        let notificationInfo = CKSubscription.NotificationInfo()
+        notificationInfo.shouldSendContentAvailable = true
+        subscription.notificationInfo = notificationInfo
+        
+        _ = try await database.save(subscription)
+    }
+    
+    func registerHouseholdSubscriptions() async throws {
+        let container = CKContainer.default()
+        
+        try await registerSubscription(in: container.privateCloudDatabase, id: "household-private-changes")
+        try await registerSubscription(in: container.sharedCloudDatabase, id: "household-shared-changes")
+    }
+    
     private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         let residence = zones.first { zone in
