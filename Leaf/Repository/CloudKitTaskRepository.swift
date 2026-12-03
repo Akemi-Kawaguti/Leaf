@@ -89,6 +89,46 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await household.database.save(taskRecord)
     }
     
+    func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
+        let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
+        
+        let firstPage = try await household.database.records(
+            matching: query,
+            inZoneWith: household.zoneID,
+            desiredKeys: nil,
+            resultsLimit: CKQueryOperation.maximumResults
+        )
+        
+        var results = firstPage.matchResults
+        var cursor = firstPage.queryCursor
+        
+        while let currentCursor = cursor {
+            let nextPage = try await household.database.records(
+                continuingMatchFrom: currentCursor,
+                desiredKeys: nil,
+                resultsLimit: CKQueryOperation.maximumResults
+            )
+            
+            results.append(contentsOf: nextPage.matchResults)
+            cursor = nextPage.queryCursor
+        }
+        
+        var tasks: [CKRecord] = []
+        var failureCount = 0
+        
+        for (_, result) in results {
+            switch result {
+            case .success(let task):
+                tasks.append(task)
+            case .failure:
+                failureCount += 1
+            }
+        }
+        
+        return (tasks: tasks, failureCount: failureCount)
+    }
+    
     private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         let residence = zones.first { zone in
