@@ -4,6 +4,7 @@
 //
 //  Created by Tais Akemi Kawaguti on 02/12/26.
 //
+
 import SwiftUI
 
 struct ComponentButton: View {
@@ -13,19 +14,20 @@ struct ComponentButton: View {
     var body: some View {
         Button(action: action) {
             Text(textButton)
-                .font(.headline)
-                .fontWeight(.medium)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: 40)
+                .glassEffect(
+                    .regular.tint(Color("AccentColor")),
+                    in: Capsule()
+                )
         }
-        .buttonStyle(.glassProminent)
-        .tint(Color("AccentColor"))
+        .buttonStyle(.plain)
+        .frame(width: 298, height: 40)
     }
 }
 
 #Preview {
-    ComponentButton(textButton: "Criar perfil") {
-        print("Criar perfil")
-    }
-    .padding()
+    ComponentButton(textButton: "Criar perfil") {}
 }
