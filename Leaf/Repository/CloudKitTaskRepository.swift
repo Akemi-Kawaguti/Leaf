@@ -129,6 +129,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: failureCount)
     }
     
+    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+        let household = try await resolveHousehold()
+        let task = try await household.database.record(for: id)
+        
+        task["status"] = "completed"
+        return try await household.database.save(task)
+    }
+    
     private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         let residence = zones.first { zone in

@@ -13,4 +13,6 @@ protocol TaskRepositoryProtocol {
     func createHousehold() async throws
     func prepareHouseholdShare() async throws -> CKShare
     func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws
+    func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
+    func completeTask(id: CKRecord.ID) async throws -> CKRecord
 }
