@@ -146,6 +146,11 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return try await household.database.save(task)
     }
     
+    func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID {
+        let household = try await resolveHousehold()
+        return try await household.database.deleteRecord(withID: id)
+    }
+    
     private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         let residence = zones.first { zone in
