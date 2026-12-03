@@ -5,3 +5,73 @@
 //  Created by Tais Akemi Kawaguti on 02/12/26.
 //
 
+import SwiftUI
+
+struct FaceOptions: View {
+    @Binding var selectedFace: Face
+    @State private var currentPage: Int? = 0
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+    private let facesPerPage = 10
+
+    private var pages: [[Face]] {
+        stride(from: 0, to: Face.allCases.count, by: facesPerPage).map {
+            Array(Face.allCases[$0..<min($0 + facesPerPage, Face.allCases.count)])
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 16) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(pages.indices, id: \.self) { index in
+                        LazyVGrid(columns: columns, spacing: 28) {
+                            ForEach(pages[index]) { face in
+                                faceButton(face)
+                            }
+                        }
+                        .containerRelativeFrame(.horizontal)
+                        .id(index)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollPosition(id: $currentPage)
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+
+            if pages.count > 1 {
+                pageDots
+            }
+        }
+    }
+
+    private func faceButton(_ face: Face) -> some View {
+        Button {
+            selectedFace = face
+        } label: {
+            Image(face.rawValue)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity)
+                .scaleEffect(selectedFace == face ? 1.1 : 1)
+                .animation(.spring(duration: 0.25), value: selectedFace)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var pageDots: some View {
+        HStack(spacing: 6) {
+            ForEach(pages.indices, id: \.self) { index in
+                Circle()
+                    .fill(index == (currentPage ?? 0) ? Color.accentColor : Color.gray.opacity(0.3))
+                    .frame(width: 8, height: 8)
+            }
+        }
+    }
+}
+
+#Preview {
+    FaceOptions(selectedFace: .constant(.avatar1))
+        .padding()
+}
