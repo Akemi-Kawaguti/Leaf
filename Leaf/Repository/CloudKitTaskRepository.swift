@@ -1,0 +1,98 @@
+//
+//  CloudKitTaskRepository.swift
+//  Leaf
+//
+//  Created by João Cláudio dos Santos Souza on 03/12/26.
+//
+
+import Foundation
+import CloudKit
+
+struct CloudKitTaskRepository: TaskRepositoryProtocol {
+    
+    func createHousehold() async throws {
+        let container = CKContainer.default()
+        let sharedDatabase = container.sharedCloudDatabase
+        let privateDatabase = container.privateCloudDatabase
+        
+        let sharedHouseholdZoneID = try await findHouseholdZoneID(in: sharedDatabase)
+        
+        if sharedHouseholdZoneID != nil {
+            throw CloudKitError.alreadyParticipatesInHousehold
+        }
+        
+        let privateHouseholdZoneID = try await findHouseholdZoneID(in: privateDatabase)
+        
+        if privateHouseholdZoneID != nil {
+            return
+        }
+        
+        let householdZone = CKRecordZone(zoneName: "Household")
+        _ = try await privateDatabase.save(householdZone)
+    }
+    
+    func prepareHouseholdShare() async throws -> CKShare {
+        let container = CKContainer.default()
+        let privateDatabase = container.privateCloudDatabase
+        guard let householdZoneID = try await findHouseholdZoneID(in: privateDatabase) else {
+            throw CloudKitError.cannotFindHousehold
+        }
+        
+        let householdZone = try await privateDatabase.recordZone(for: householdZoneID)
+        
+        if let sharedReference = householdZone.share {
+            let sharedRecord = try await privateDatabase.record(for: sharedReference.recordID)
+            
+            guard let existingShare = sharedRecord as? CKShare else {
+                throw CloudKitError.unexpectedRecordType
+            }
+            
+            return existingShare
+        }
+        
+        let newShare = CKShare(recordZoneID: householdZoneID)
+        let savedRecord = try await privateDatabase.save(newShare)
+        
+        guard let share = savedRecord as? CKShare else {
+            throw CloudKitError.unexpectedRecordType
+        }
+        
+        return share
+    }
+    
+    func createTask(title: String) async throws {
+        let household = try await resolveHousehold()
+        
+        let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
+        let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
+        taskRecord["title"] = title
+        taskRecord["status"] = "pending"
+        
+        _ = try await household.database.save(taskRecord)
+    }
+    
+    private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
+        let zones = try await database.allRecordZones()
+        let residence = zones.first { zone in
+            zone.zoneID.zoneName == "Household"
+        }
+        
+        return residence?.zoneID
+    }
+    
+    private func resolveHousehold() async throws -> (database: CKDatabase, zoneID: CKRecordZone.ID) {
+        let container = CKContainer.default()
+        let sharedDatabase = container.sharedCloudDatabase
+        let privateDatabase = container.privateCloudDatabase
+        
+        if let zoneID = try await findHouseholdZoneID(in: sharedDatabase) {
+            return (database: sharedDatabase, zoneID: zoneID)
+        }
+        
+        if let zoneID = try await findHouseholdZoneID(in: privateDatabase) {
+            return (database: privateDatabase, zoneID: zoneID)
+        }
+        
+        throw CloudKitError.cannotFindHousehold
+    }
+}

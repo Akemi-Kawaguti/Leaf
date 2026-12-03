@@ -1,0 +1,15 @@
+//
+//  TaskRepositoryProtocol.swift
+//  Leaf
+//
+//  Created by João Cláudio dos Santos Souza on 03/12/26.
+//
+
+import Foundation
+import CloudKit
+
+protocol TaskRepositoryProtocol {
+    func createTask(title: String) async throws
+    func createHousehold() async throws
+    func prepareHouseholdShare() async throws -> CKShare
+}
