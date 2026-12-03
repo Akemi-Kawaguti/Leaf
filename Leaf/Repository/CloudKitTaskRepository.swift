@@ -60,6 +60,24 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return share
     }
     
+    func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws {
+        let container = CKContainer(identifier: metadata.containerIdentifier)
+        
+        if let currentZoneID = try await findHouseholdZoneID(in: container.sharedCloudDatabase) {
+            if currentZoneID == metadata.share.recordID.zoneID {
+                return
+            }
+            
+            throw CloudKitError.alreadyParticipatesInHousehold
+        }
+        
+        if let ownedHouseholdZoneID = try await findHouseholdZoneID(in: container.privateCloudDatabase) {
+            throw CloudKitError.alreadyOwnsHousehold
+        }
+        
+        _ = try await container.accept(metadata)
+    }
+    
     func createTask(title: String) async throws {
         let household = try await resolveHousehold()
         

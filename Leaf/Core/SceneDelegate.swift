@@ -10,6 +10,9 @@ import UIKit
 import CloudKit
 
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
+    
+    private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
+    
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         
         guard let metadata = connectionOptions.cloudKitShareMetadata else {
@@ -25,5 +28,13 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     
     private func handleShareInvitation(_ metadata: CKShare.Metadata) {
         print("Received share invitation for \(metadata.containerIdentifier)")
+        
+        Task {
+            do {
+                try await repository.acceptHouseholdInvitation(metadata)
+            } catch {
+                print("Failed to accept household invitation: ", error)
+            }
+        }
     }
 }

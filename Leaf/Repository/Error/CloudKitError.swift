@@ -11,4 +11,5 @@ enum CloudKitError: Error {
     case cannotFindHousehold
     case alreadyParticipatesInHousehold
     case unexpectedRecordType
+    case alreadyOwnsHousehold
 }
