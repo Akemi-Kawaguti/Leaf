@@ -78,13 +78,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await container.accept(metadata)
     }
     
-    func createTask(title: String) async throws {
+    func createTask(title: String, assigneeIDs: [CKRecord.ID]) async throws {
         let household = try await resolveHousehold()
         
         let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
         let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
         taskRecord["title"] = title
         taskRecord["status"] = "pending"
+        taskRecord["assignees"] = try assigneeReferences(for: assigneeIDs, in: household.zoneID)
         
         _ = try await household.database.save(taskRecord)
     }
@@ -129,26 +130,64 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: failureCount)
     }
     
-    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+    private func assigneeIDs(for task: CKRecord) -> [CKRecord.ID] {
+        let references = task["assignees"] as? [CKRecord.Reference] ?? []
+
+        return references.map { reference in
+            reference.recordID
+        }
+    }
+    
+    private func assigneeReferences(for assigneeIDs: [CKRecord.ID], in zoneID: CKRecordZone.ID) throws -> [CKRecord.Reference] {
+        guard assigneeIDs.allSatisfy({ $0.zoneID == zoneID }) else {
+            throw CloudKitError.assigneeOutsideHousehold
+        }
+
+        return assigneeIDs.map { assigneeID in
+            CKRecord.Reference(recordID: assigneeID, action: .none)
+        }
+    }
+    
+    private func databaseForTask(withID taskID: CKRecord.ID) async throws -> CKDatabase {
         let household = try await resolveHousehold()
-        let task = try await household.database.record(for: id)
+
+        guard taskID.zoneID == household.zoneID else {
+            throw CloudKitError.taskOutsideHousehold
+        }
+
+        return household.database
+    }
+    
+    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+        let database = try await databaseForTask(withID: id)
+        let task = try await database.record(for: id)
         
         task["status"] = "completed"
-        return try await household.database.save(task)
+        return try await database.save(task)
     }
     
     func editTask(id: CKRecord.ID, to newTitle: String) async throws -> CKRecord {
-        let household = try await resolveHousehold()
-        let task = try await household.database.record(for: id)
+        let database = try await databaseForTask(withID: id)
+        let task = try await database.record(for: id)
         
         task["title"] = newTitle
         
-        return try await household.database.save(task)
+        return try await database.save(task)
+    }
+    
+    func updateAssignees(taskID: CKRecord.ID, assigneeIDs: [CKRecord.ID]) async throws -> CKRecord {
+        let database = try await databaseForTask(withID: taskID)
+        let references = try assigneeReferences(for: assigneeIDs, in: taskID.zoneID)
+        let task = try await database.record(for: taskID)
+        
+        task["assignees"] = references
+        
+        return try await database.save(task)
     }
     
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID {
-        let household = try await resolveHousehold()
-        return try await household.database.deleteRecord(withID: id)
+        let database = try await databaseForTask(withID: id)
+        return try await database.deleteRecord(withID: id)
     }
     
     private func registerSubscription(in database: CKDatabase, id: String) async throws {
