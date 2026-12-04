@@ -85,6 +85,19 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
         taskRecord["title"] = draft.title
         taskRecord["status"] = "pending"
+        taskRecord["iconKey"] = draft.iconKey
+        
+        if let scheduledDate = draft.scheduledDate {
+            taskRecord["scheduledDate"] = scheduledDate
+        }
+        
+        taskRecord["priority"] = NSNumber(value: draft.isPriority)
+        
+        let repeatDays = draft.repeatDays.map { weekday in
+            weekday.rawValue
+        }.sorted()
+        
+        taskRecord["repeatDays"] = repeatDays
         
         _ = try await household.database.save(taskRecord)
     }
