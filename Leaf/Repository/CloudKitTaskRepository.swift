@@ -91,7 +91,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     private func apply(_ draft: ChoreDraft, to record: CKRecord) {
         record["title"] = draft.title
-        record["iconkey"] = draft.iconKey
+        record["iconKey"] = draft.iconKey
         record["priority"] = NSNumber(value: draft.isPriority)
         record["repeatDays"] = draft.repeatDays.map(\.rawValue).sorted()
         
@@ -175,11 +175,58 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (database: database, task: task)
     }
     
-    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+    private func completionID(for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord.ID {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        let year = calendar.component(.year, from: occurrenceDate)
+        let month = calendar.component(.month, from: occurrenceDate)
+        let day = calendar.component(.day, from: occurrenceDate)
+        
+        let recordName = "completion-\(taskID.recordName)-\(year)-\(month)-\(day)"
+        
+        return CKRecord.ID(recordName: recordName, zoneID: taskID.zoneID)
+    }
+    
+    private func makeCompletion(for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord {
+        let id = completionID(for: taskID, occurrenceDate: occurrenceDate, timeZone: timeZone)
+        
+        let completion = CKRecord(recordType: "Completion", recordID: id)
+        completion["chore"] = CKRecord.Reference(recordID: taskID, action: .deleteSelf)
+        completion["occurrenceDate"] = occurrenceDate
+        completion["completedAt"] = Date()
+        
+        return completion
+    }
+    
+    func completeTask(id: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) async throws -> CKRecord {
         let (database, task) = try await taskForMutation(withID: id)
         
-        task["status"] = "completed"
-        return try await database.save(task)
+        let idForOccurrence = completionID(for: task.recordID, occurrenceDate: occurrenceDate, timeZone: timeZone)
+        
+        do {
+            let existingCompletion = try await database.record(for: idForOccurrence)
+            guard existingCompletion.recordType == "Completion" else {
+                throw CloudKitError.unexpectedRecordType
+            }
+            return existingCompletion
+        } catch let error as CKError where error.code == .unknownItem {
+            // No completion exists for this occurrence yet. Create it below.
+        }
+        
+        let completion = makeCompletion(for: task.recordID, occurrenceDate: occurrenceDate, timeZone: timeZone)
+        
+        do {
+            return try await database.save(completion)
+        } catch let error as CKError where error.code == .serverRecordChanged {
+            let savedCompletion = try await database.record(for: idForOccurrence)
+            
+            guard savedCompletion.recordType == "Completion" else {
+                throw CloudKitError.unexpectedRecordType
+            }
+            
+            return savedCompletion
+        }
     }
     
     func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord {
