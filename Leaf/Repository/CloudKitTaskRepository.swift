@@ -106,9 +106,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let household = try await resolveHousehold()
         let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
         
-        let firstPage = try await household.database.records(
+        let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+        
+        return (tasks: result.records, failureCount: result.failureCount)
+    }
+    
+    private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (records: [CKRecord], failureCount: Int) {
+        let firstPage = try await database.records(
             matching: query,
-            inZoneWith: household.zoneID,
+            inZoneWith: zoneID,
             desiredKeys: nil,
             resultsLimit: CKQueryOperation.maximumResults
         )
@@ -117,7 +123,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         var cursor = firstPage.queryCursor
         
         while let currentCursor = cursor {
-            let nextPage = try await household.database.records(
+            let nextPage = try await database.records(
                 continuingMatchFrom: currentCursor,
                 desiredKeys: nil,
                 resultsLimit: CKQueryOperation.maximumResults
@@ -127,19 +133,19 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             cursor = nextPage.queryCursor
         }
         
-        var tasks: [CKRecord] = []
+        var records: [CKRecord] = []
         var failureCount = 0
         
         for (_, result) in results {
             switch result {
-            case .success(let task):
-                tasks.append(task)
+            case .success(let record):
+                records.append(record)
             case .failure:
                 failureCount += 1
             }
         }
         
-        return (tasks: tasks, failureCount: failureCount)
+        return (records: records, failureCount: failureCount)
     }
     
     private func databaseForTask(withID taskID: CKRecord.ID) async throws -> CKDatabase {
@@ -227,6 +233,25 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             
             return savedCompletion
         }
+    }
+    
+    func listCompletions(for day: Date, timeZone: TimeZone) async throws -> (completions: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
+        
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        guard let interval = calendar.dateInterval(of: .day, for: day) else {
+            throw CloudKitError.invalidDayInterval
+        }
+        
+        let predicate = NSPredicate(format: "occurrenceDate >= %@ AND occurrenceDate < %@", interval.start as NSDate, interval.end as NSDate)
+        
+        let query = CKQuery(recordType: "Completion", predicate: predicate)
+        
+        let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+        
+        return (completions: result.records, failureCount: result.failureCount)
     }
     
     func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord {
