@@ -15,4 +15,6 @@ enum CloudKitError: Error {
     case assigneeOutsideHousehold
     case taskOutsideHousehold
     case taskCreatorRequired
+    case invalidDayInterval
+    case missingChoreReference
 }
