@@ -83,23 +83,23 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         
         let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
         let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
-        taskRecord["title"] = draft.title
+        apply(draft, to: taskRecord)
         taskRecord["status"] = "pending"
-        taskRecord["iconKey"] = draft.iconKey
-        
-        if let scheduledDate = draft.scheduledDate {
-            taskRecord["scheduledDate"] = scheduledDate
-        }
-        
-        taskRecord["priority"] = NSNumber(value: draft.isPriority)
-        
-        let repeatDays = draft.repeatDays.map { weekday in
-            weekday.rawValue
-        }.sorted()
-        
-        taskRecord["repeatDays"] = repeatDays
         
         _ = try await household.database.save(taskRecord)
+    }
+    
+    private func apply(_ draft: ChoreDraft, to record: CKRecord) {
+        record["title"] = draft.title
+        record["iconkey"] = draft.iconKey
+        record["priority"] = NSNumber(value: draft.isPriority)
+        record["repeatDays"] = draft.repeatDays.map(\.rawValue).sorted()
+        
+        if let scheduledDate = draft.scheduledDate {
+            record["scheduledDate"] = scheduledDate
+        } else {
+            record["scheduledDate"] = nil
+        }
     }
     
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int) {
@@ -182,10 +182,9 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return try await database.save(task)
     }
     
-    func editTask(id: CKRecord.ID, to newTitle: String) async throws -> CKRecord {
+    func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord {
         let (database, task) = try await taskForMutation(withID: id)
-        
-        task["title"] = newTitle
+        apply(draft, to: task)
         
         return try await database.save(task)
     }
