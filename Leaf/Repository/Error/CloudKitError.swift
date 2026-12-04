@@ -14,4 +14,5 @@ enum CloudKitError: Error {
     case alreadyOwnsHousehold
     case assigneeOutsideHousehold
     case taskOutsideHousehold
+    case taskCreatorRequired
 }

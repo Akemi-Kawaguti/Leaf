@@ -9,7 +9,7 @@ import Foundation
 import CloudKit
 
 protocol TaskRepositoryProtocol {
-    func createTask(title: String, assigneeIDs: [CKRecord.ID]) async throws
+    func createTask(_ draft: ChoreDraft) async throws
     func createHousehold() async throws
     func prepareHouseholdShare() async throws -> CKShare
     func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws
@@ -18,5 +18,4 @@ protocol TaskRepositoryProtocol {
     func editTask(id: CKRecord.ID, to newTitle: String) async throws -> CKRecord
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID
     func registerHouseholdSubscriptions() async throws
-    func updateAssignees(taskID: CKRecord.ID, assigneeIDs: [CKRecord.ID]) async throws -> CKRecord
 }
