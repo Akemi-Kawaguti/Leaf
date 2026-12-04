@@ -111,6 +111,48 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: result.records, failureCount: result.failureCount)
     }
     
+    func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        guard let interval = calendar.dateInterval(of: .day, for: day) else {
+            throw CloudKitError.invalidDayInterval
+        }
+        
+        let household = try await resolveHousehold()
+        let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
+        let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+        
+        let candidates = result.records.filter {
+            occurs($0, on: day, timeZone: timeZone)
+        }
+        
+        var pendind: [CKRecord] = []
+        var failureCount = result.failureCount
+        
+        let schefuled = candidates.filter { !isUnscheduled($0) }
+        if schefuled.isEmpty {
+            let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
+            failureCount += completed.failureCount
+            
+            if completed.failureCount == 0 {
+                pendind.append(contentsOf: schefuled.filter {
+                    !completed.taskIDs.contains($0.recordID)
+                })
+            }
+        }
+        
+        for task in candidates where isUnscheduled(task) {
+            let wasCompleted = try await wasUnscheduledTaskCompleted(task, before: interval.end, in: household.database)
+            
+            if !wasCompleted {
+                pendind.append(task)
+            }
+        }
+        
+        return (tasks: pendind, failureCount: failureCount)
+    }
+    
     private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (records: [CKRecord], failureCount: Int) {
         let firstPage = try await database.records(
             matching: query,
@@ -181,7 +223,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (database: database, task: task)
     }
     
-    private func completionID(for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord.ID {
+    private func completionID(for task: CKRecord, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord.ID {
+        
+        let taskID = task.recordID
+        
+        if isUnscheduled(task) {
+            return CKRecord.ID(recordName: "completion-\(taskID.recordName)-once", zoneID: taskID.zoneID)
+        }
+        
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         
@@ -194,9 +243,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return CKRecord.ID(recordName: recordName, zoneID: taskID.zoneID)
     }
     
-    private func makeCompletion(for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord {
-        let id = completionID(for: taskID, occurrenceDate: occurrenceDate, timeZone: timeZone)
-        
+    private func makeCompletion(id: CKRecord.ID, for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord {
         let completion = CKRecord(recordType: "Completion", recordID: id)
         completion["chore"] = CKRecord.Reference(recordID: taskID, action: .deleteSelf)
         completion["occurrenceDate"] = occurrenceDate
@@ -208,7 +255,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     func completeTask(id: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) async throws -> CKRecord {
         let (database, task) = try await taskForMutation(withID: id)
         
-        let idForOccurrence = completionID(for: task.recordID, occurrenceDate: occurrenceDate, timeZone: timeZone)
+        let idForOccurrence = completionID(for: task, occurrenceDate: occurrenceDate, timeZone: timeZone)
         
         do {
             let existingCompletion = try await database.record(for: idForOccurrence)
@@ -220,7 +267,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             // No completion exists for this occurrence yet. Create it below.
         }
         
-        let completion = makeCompletion(for: task.recordID, occurrenceDate: occurrenceDate, timeZone: timeZone)
+        let completion = makeCompletion(id: idForOccurrence, for: task.recordID, occurrenceDate: occurrenceDate, timeZone: timeZone)
         
         do {
             return try await database.save(completion)
@@ -252,6 +299,109 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
         
         return (completions: result.records, failureCount: result.failureCount)
+    }
+    
+    private func completedTaskID(from completion: CKRecord) throws -> CKRecord.ID {
+        guard let reference = completion["chore"] as? CKRecord.Reference else {
+            throw CloudKitError.missingChoreReference
+        }
+        
+        return reference.recordID
+    }
+    
+    func completedTaskIDs(for day: Date, timeZone: TimeZone) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
+        let result = try await listCompletions(for: day, timeZone: timeZone)
+        var taskIDs = Set<CKRecord.ID>()
+        var failureCount = result.failureCount
+        
+        for completion in result.completions {
+            do {
+                let taskID = try completedTaskID(from: completion)
+                taskIDs.insert(taskID)
+            } catch CloudKitError.missingChoreReference {
+                failureCount += 1
+            }
+        }
+        
+        return (taskIDs: taskIDs, failureCount: failureCount)
+    }
+    
+    private func weekday(for day: Date, timeZone: TimeZone) -> WeekDay {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        let weekdayNumber = calendar.component(.weekday, from: day)
+        
+        switch weekdayNumber {
+        case 1: return WeekDay.sunday
+        case 2: return WeekDay.monday
+        case 3: return WeekDay.tuesday
+        case 4: return WeekDay.wednesday
+        case 5: return WeekDay.thursday
+        case 6: return WeekDay.friday
+        case 7: return WeekDay.saturday
+        default: preconditionFailure("Gregorian weekday must be between 1 and 7")
+        }
+    }
+    
+    private func repeats(_ task: CKRecord, on weekday: WeekDay) -> Bool {
+        let repeatDays = task["repeatDays"] as? [String] ?? []
+        return repeatDays.contains(weekday.rawValue)
+    }
+    
+    private func isScheduled(_ task: CKRecord, on day: Date, timeZone: TimeZone) -> Bool {
+        guard let scheduledDate = task["scheduledDate"] as? Date else {
+            return false
+        }
+        
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        return calendar.isDate(scheduledDate, inSameDayAs: day)
+    }
+    
+    private func isUnscheduled(_ task: CKRecord) -> Bool {
+        let repeatDays = task["repeatDays"] as? [String] ?? []
+        return task["scheduledDate"] == nil && repeatDays.isEmpty
+    }
+    
+    private func wasUnscheduledTaskCompleted(_ task: CKRecord, before endOfDay: Date, in database: CKDatabase) async throws -> Bool {
+        let reference = CKRecord.Reference(recordID: task.recordID, action: .none)
+        let predicate = NSPredicate(format: "chore == %@ AND completedAt < %@", reference, endOfDay as NSDate)
+        let query = CKQuery(recordType: "Completion", predicate: predicate)
+        
+        let page = try await database.records(matching: query, inZoneWith: task.recordID.zoneID, desiredKeys: [], resultsLimit: 1)
+        
+        guard let match = page.matchResults.first else {
+            return false
+        }
+        
+        _ = try match.1.get()
+        return true
+    }
+    
+    private func occurs(_ task: CKRecord, on day: Date, timeZone: TimeZone) -> Bool {
+        if isScheduled(task, on: day, timeZone: timeZone) {
+            return true
+        }
+        
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        
+        if isUnscheduled(task) {
+            guard let creationDate = task.creationDate else {
+                return false
+            }
+            
+            return calendar.compare(day, to: creationDate, toGranularity: .day) != .orderedAscending
+        }
+        
+        if let firstDate = task["scheduledDate"] as? Date, calendar.compare(day, to: firstDate, toGranularity: .day) == .orderedAscending {
+            return false
+        }
+        
+        let selectedWeekday = weekday(for: day, timeZone: timeZone)
+        return repeats(task, on: selectedWeekday)
     }
     
     func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord {
