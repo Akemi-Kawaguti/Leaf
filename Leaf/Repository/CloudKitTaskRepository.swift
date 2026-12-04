@@ -71,19 +71,19 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             throw CloudKitError.alreadyParticipatesInHousehold
         }
         
-        if let ownedHouseholdZoneID = try await findHouseholdZoneID(in: container.privateCloudDatabase) {
+        if try await findHouseholdZoneID(in: container.privateCloudDatabase) != nil {
             throw CloudKitError.alreadyOwnsHousehold
         }
         
         _ = try await container.accept(metadata)
     }
     
-    func createTask(title: String) async throws {
+    func createTask(_ draft: ChoreDraft) async throws {
         let household = try await resolveHousehold()
         
         let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
         let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
-        taskRecord["title"] = title
+        taskRecord["title"] = draft.title
         taskRecord["status"] = "pending"
         
         _ = try await household.database.save(taskRecord)
@@ -129,26 +129,57 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: failureCount)
     }
     
-    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+    private func databaseForTask(withID taskID: CKRecord.ID) async throws -> CKDatabase {
         let household = try await resolveHousehold()
-        let task = try await household.database.record(for: id)
+
+        guard taskID.zoneID == household.zoneID else {
+            throw CloudKitError.taskOutsideHousehold
+        }
+
+        return household.database
+    }
+    
+    private func taskForMutation(withID taskID: CKRecord.ID) async throws -> (database: CKDatabase, task: CKRecord) {
+        let database = try await databaseForTask(withID: taskID)
+        let task = try await database.record(for: taskID)
+
+        guard task.recordType == "Task" else {
+            throw CloudKitError.unexpectedRecordType
+        }
+
+        guard let creatorID = task.creatorUserRecordID else {
+            throw CloudKitError.taskCreatorRequired
+        }
+        
+        if creatorID.recordName != CKCurrentUserDefaultName {
+            let currentUserID = try await CKContainer.default().userRecordID()
+            
+            guard currentUserID == creatorID else {
+                throw CloudKitError.taskCreatorRequired
+            }
+        }
+        
+        return (database: database, task: task)
+    }
+    
+    func completeTask(id: CKRecord.ID) async throws -> CKRecord {
+        let (database, task) = try await taskForMutation(withID: id)
         
         task["status"] = "completed"
-        return try await household.database.save(task)
+        return try await database.save(task)
     }
     
     func editTask(id: CKRecord.ID, to newTitle: String) async throws -> CKRecord {
-        let household = try await resolveHousehold()
-        let task = try await household.database.record(for: id)
+        let (database, task) = try await taskForMutation(withID: id)
         
         task["title"] = newTitle
         
-        return try await household.database.save(task)
+        return try await database.save(task)
     }
     
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID {
-        let household = try await resolveHousehold()
-        return try await household.database.deleteRecord(withID: id)
+        let (database, task) = try await taskForMutation(withID: id)
+        return try await database.deleteRecord(withID: task.recordID)
     }
     
     private func registerSubscription(in database: CKDatabase, id: String) async throws {
