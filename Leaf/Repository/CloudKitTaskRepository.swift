@@ -163,7 +163,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
         let household = try await resolveHousehold()
-        let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
+        let completed = try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
         
         guard !completed.taskIDs.isEmpty else {
             return (tasks: [], failureCount: completed.failureCount)
