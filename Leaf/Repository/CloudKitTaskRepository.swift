@@ -195,37 +195,32 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase, desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> (records: [CKRecord], failureCount: Int) {
-        let firstPage = try await database.records(
+        
+        var page = try await database.records(
             matching: query,
             inZoneWith: zoneID,
             desiredKeys: desiredKeys,
             resultsLimit: CKQueryOperation.maximumResults
         )
         
-        var results = firstPage.matchResults
-        var cursor = firstPage.queryCursor
-        
-        while let currentCursor = cursor {
-            let nextPage = try await database.records(
-                continuingMatchFrom: currentCursor,
-                desiredKeys: desiredKeys,
-                resultsLimit: CKQueryOperation.maximumResults
-            )
-            
-            results.append(contentsOf: nextPage.matchResults)
-            cursor = nextPage.queryCursor
-        }
-        
         var records: [CKRecord] = []
         var failureCount = 0
         
-        for (_, result) in results {
-            switch result {
-            case .success(let record):
-                records.append(record)
-            case .failure:
-                failureCount += 1
+        while true {
+            for(_, result) in page.matchResults {
+                switch result {
+                case .success(let record):
+                    records.append(record)
+                case .failure:
+                    failureCount += 1
+                }
             }
+            
+            guard let cursor = page.queryCursor else {
+                break
+            }
+            
+            page = try await database.records(continuingMatchFrom: cursor, desiredKeys: desiredKeys, resultsLimit: CKQueryOperation.maximumResults)
         }
         
         return (records: records, failureCount: failureCount)
