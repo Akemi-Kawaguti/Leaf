@@ -168,12 +168,30 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             return (tasks: [], failureCount: completed.failureCount)
         }
         
-        let result = try await listTasks()
-        let tasks = result.tasks.filter { task in
-            completed.taskIDs.contains(task.recordID)
+        let household = try await resolveHousehold()
+        let taskIDs = Array(completed.taskIDs)
+        let batchSize = 50
+        
+        var tasks: [CKRecord] = []
+        var failureCount = completed.failureCount
+        
+        for start in stride(from: 0, to: taskIDs.count, by: batchSize) {
+            let end = min(start + batchSize, taskIDs.count)
+            let batch = Array(taskIDs[start..<end])
+            
+            let results = try await household.database.records(for: batch, desiredKeys: nil)
+            
+            for result in results.values {
+                switch result {
+                case .success(let task) where task.recordType == "Task":
+                    tasks.append(task)
+                case .success, .failure:
+                    failureCount += 1
+                }
+            }
         }
         
-        return (tasks: tasks, failureCount: completed.failureCount + result.failureCount)
+        return (tasks: tasks, failureCount: failureCount)
     }
     
     private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase, desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> (records: [CKRecord], failureCount: Int) {
