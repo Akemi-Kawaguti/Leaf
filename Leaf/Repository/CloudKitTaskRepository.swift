@@ -132,7 +132,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         
         let scheduled = candidates.filter { !isUnscheduled($0) }
         if !scheduled.isEmpty {
-            let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
+            let completed = try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
             failureCount += completed.failureCount
             
             if completed.failureCount == 0 {
@@ -162,13 +162,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
         let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
         
         guard !completed.taskIDs.isEmpty else {
             return (tasks: [], failureCount: completed.failureCount)
         }
         
-        let household = try await resolveHousehold()
         let taskIDs = Array(completed.taskIDs)
         let batchSize = 50
         
@@ -326,6 +326,11 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     func listCompletions(for day: Date, timeZone: TimeZone) async throws -> (completions: [CKRecord], failureCount: Int) {
         let household = try await resolveHousehold()
         
+        return try await listCompletions(for: day, timeZone: timeZone, in: household)
+    }
+    
+    private func listCompletions(for day: Date, timeZone: TimeZone, in household: (database: CKDatabase, zoneID: CKRecordZone.ID)) async throws -> (completions: [CKRecord], failureCount: Int) {
+        
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         
@@ -397,7 +402,12 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     func completedTaskIDs(for day: Date, timeZone: TimeZone) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
-        let result = try await listCompletions(for: day, timeZone: timeZone)
+        let household = try await resolveHousehold()
+        return try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
+    }
+    
+    private func completedTaskIDs(for day: Date, timeZone: TimeZone, in household: (database: CKDatabase, zoneID: CKRecordZone.ID)) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
+        let result = try await listCompletions(for: day, timeZone: timeZone, in: household)
         var taskIDs = Set<CKRecord.ID>()
         var failureCount = result.failureCount
         
