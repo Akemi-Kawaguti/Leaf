@@ -127,7 +127,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             occurs($0, on: day, timeZone: timeZone)
         }
         
-        var pendind: [CKRecord] = []
+        var pending: [CKRecord] = []
         var failureCount = result.failureCount
         
         let scheduled = candidates.filter { !isUnscheduled($0) }
@@ -136,21 +136,29 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             failureCount += completed.failureCount
             
             if completed.failureCount == 0 {
-                pendind.append(contentsOf: scheduled.filter {
+                pending.append(contentsOf: scheduled.filter {
                     !completed.taskIDs.contains($0.recordID)
                 })
             }
         }
         
-        for task in candidates where isUnscheduled(task) {
-            let wasCompleted = try await wasUnscheduledTaskCompleted(task, before: interval.end, in: household.database)
+        let unscheduledTasks = candidates.filter {isUnscheduled($0)}
+        let batchSize = 50
+        
+        for start in stride(from: 0, to: unscheduledTasks.count, by: batchSize) {
+            let end = min(start + batchSize, unscheduledTasks.count)
+            let batch = unscheduledTasks[start..<end]
             
-            if !wasCompleted {
-                pendind.append(task)
-            }
+            let completed = try await completedUnscheduledTaskIDs(for: batch.map(\.recordID), before: interval.end, in: household.zoneID, database: household.database)
+            
+            failureCount += completed.failureCount
+            guard completed.failureCount == 0 else { continue }
+            
+            let pendingTasks = batch.filter { !completed.taskIDs.contains($0.recordID) }
+            pending.append(contentsOf: pendingTasks)
         }
         
-        return (tasks: pendind, failureCount: failureCount)
+        return (tasks: pending, failureCount: failureCount)
     }
     
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
@@ -168,11 +176,11 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: completed.failureCount + result.failureCount)
     }
     
-    private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (records: [CKRecord], failureCount: Int) {
+    private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase, desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> (records: [CKRecord], failureCount: Int) {
         let firstPage = try await database.records(
             matching: query,
             inZoneWith: zoneID,
-            desiredKeys: nil,
+            desiredKeys: desiredKeys,
             resultsLimit: CKQueryOperation.maximumResults
         )
         
@@ -182,7 +190,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         while let currentCursor = cursor {
             let nextPage = try await database.records(
                 continuingMatchFrom: currentCursor,
-                desiredKeys: nil,
+                desiredKeys: desiredKeys,
                 resultsLimit: CKQueryOperation.maximumResults
             )
             
@@ -426,19 +434,33 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return task["scheduledDate"] == nil && repeatDays.isEmpty
     }
     
-    private func wasUnscheduledTaskCompleted(_ task: CKRecord, before endOfDay: Date, in database: CKDatabase) async throws -> Bool {
-        let reference = CKRecord.Reference(recordID: task.recordID, action: .none)
-        let predicate = NSPredicate(format: "chore == %@ AND completedAt < %@", reference, endOfDay as NSDate)
-        let query = CKQuery(recordType: "Completion", predicate: predicate)
-        
-        let page = try await database.records(matching: query, inZoneWith: task.recordID.zoneID, desiredKeys: [], resultsLimit: 1)
-        
-        guard let match = page.matchResults.first else {
-            return false
+    private func completedUnscheduledTaskIDs(for taskIDs: [CKRecord.ID], before endOfDay: Date, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
+        guard !taskIDs.isEmpty else {
+            return (taskIDs: [], failureCount: 0)
         }
         
-        _ = try match.1.get()
-        return true
+        let references = taskIDs.map { taskID in
+            CKRecord.Reference(recordID: taskID, action: .none)
+        }
+        
+        let predicate = NSPredicate(format: "chore IN %@ AND completedAt < %@", references as NSArray, endOfDay as NSDate)
+        
+        let query = CKQuery(recordType: "Completion", predicate: predicate)
+        let result = try await fetchRecords(matching: query, in: zoneID, database: database, desiredKeys: ["chore"])
+        
+        var completedIDs = Set<CKRecord.ID>()
+        var failureCount = result.failureCount
+        
+        for completion in result.records {
+            do {
+                let taskID = try completedTaskID(from: completion)
+                completedIDs.insert(taskID)
+            } catch CloudKitError.missingChoreReference {
+                failureCount += 1
+            }
+        }
+        
+        return (taskIDs: completedIDs, failureCount: failureCount)
     }
     
     private func occurs(_ task: CKRecord, on day: Date, timeZone: TimeZone) -> Bool {
