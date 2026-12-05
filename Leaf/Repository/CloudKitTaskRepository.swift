@@ -316,6 +316,52 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (completions: result.records, failureCount: result.failureCount)
     }
     
+    private func fetchCompletions(completedDuring interval: DateInterval) async throws -> (records: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
+        
+        let predicate = NSPredicate(
+            format: "completedAt >= %@ AND completedAt < %@",
+            interval.start as NSDate,
+            interval.end as NSDate
+        )
+        
+        let query = CKQuery(recordType: "Completion", predicate: predicate)
+        
+        return try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+    }
+    
+    func completionCounts(during interval: DateInterval) async throws -> (counts: [CKRecord.ID: Int], failureCount: Int) {
+        let result = try await fetchCompletions(completedDuring: interval)
+        var counts: [CKRecord.ID: Int] = [:]
+        var failureCount = result.failureCount
+        var currentUserID: CKRecord.ID?
+        
+        for completion in result.records {
+            guard let creatorID = completion.creatorUserRecordID else {
+                failureCount += 1
+                continue
+            }
+            
+            let authorID: CKRecord.ID
+            
+            if creatorID.recordName == CKCurrentUserDefaultName {
+                if let cachedID = currentUserID {
+                    authorID = cachedID
+                } else {
+                    let fetchedID = try await CKContainer.default().userRecordID()
+                    currentUserID = fetchedID
+                    authorID = fetchedID
+                }
+            } else {
+                authorID = creatorID
+            }
+            
+            counts[authorID, default: 0] += 1
+        }
+        
+        return (counts: counts, failureCount: failureCount)
+    }
+    
     private func completedTaskID(from completion: CKRecord) throws -> CKRecord.ID {
         guard let reference = completion["chore"] as? CKRecord.Reference else {
             throw CloudKitError.missingChoreReference
