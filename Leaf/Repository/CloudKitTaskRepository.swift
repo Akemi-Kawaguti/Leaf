@@ -153,6 +153,21 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: pendind, failureCount: failureCount)
     }
     
+    func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
+        
+        guard !completed.taskIDs.isEmpty else {
+            return (tasks: [], failureCount: completed.failureCount)
+        }
+        
+        let result = try await listTasks()
+        let tasks = result.tasks.filter { task in
+            completed.taskIDs.contains(task.recordID)
+        }
+        
+        return (tasks: tasks, failureCount: completed.failureCount + result.failureCount)
+    }
+    
     private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (records: [CKRecord], failureCount: Int) {
         let firstPage = try await database.records(
             matching: query,

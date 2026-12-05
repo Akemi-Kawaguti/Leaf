@@ -15,6 +15,7 @@ protocol TaskRepositoryProtocol {
     func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
     func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int)
+    func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int)
     func completeTask(id: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) async throws -> CKRecord
     func listCompletions(for day: Date, timeZone: TimeZone) async throws -> (completions: [CKRecord], failureCount: Int)
     func completedTaskIDs(for day: Date, timeZone: TimeZone) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int)
