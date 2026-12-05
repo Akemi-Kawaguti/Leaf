@@ -153,6 +153,21 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: pendind, failureCount: failureCount)
     }
     
+    func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
+        
+        guard !completed.taskIDs.isEmpty else {
+            return (tasks: [], failureCount: completed.failureCount)
+        }
+        
+        let result = try await listTasks()
+        let tasks = result.tasks.filter { task in
+            completed.taskIDs.contains(task.recordID)
+        }
+        
+        return (tasks: tasks, failureCount: completed.failureCount + result.failureCount)
+    }
+    
     private func fetchRecords(matching query: CKQuery, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (records: [CKRecord], failureCount: Int) {
         let firstPage = try await database.records(
             matching: query,
@@ -299,6 +314,52 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
         
         return (completions: result.records, failureCount: result.failureCount)
+    }
+    
+    private func fetchCompletions(completedDuring interval: DateInterval) async throws -> (records: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
+        
+        let predicate = NSPredicate(
+            format: "completedAt >= %@ AND completedAt < %@",
+            interval.start as NSDate,
+            interval.end as NSDate
+        )
+        
+        let query = CKQuery(recordType: "Completion", predicate: predicate)
+        
+        return try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+    }
+    
+    func completionCounts(during interval: DateInterval) async throws -> (counts: [CKRecord.ID: Int], failureCount: Int) {
+        let result = try await fetchCompletions(completedDuring: interval)
+        var counts: [CKRecord.ID: Int] = [:]
+        var failureCount = result.failureCount
+        var currentUserID: CKRecord.ID?
+        
+        for completion in result.records {
+            guard let creatorID = completion.creatorUserRecordID else {
+                failureCount += 1
+                continue
+            }
+            
+            let authorID: CKRecord.ID
+            
+            if creatorID.recordName == CKCurrentUserDefaultName {
+                if let cachedID = currentUserID {
+                    authorID = cachedID
+                } else {
+                    let fetchedID = try await CKContainer.default().userRecordID()
+                    currentUserID = fetchedID
+                    authorID = fetchedID
+                }
+            } else {
+                authorID = creatorID
+            }
+            
+            counts[authorID, default: 0] += 1
+        }
+        
+        return (counts: counts, failureCount: failureCount)
     }
     
     private func completedTaskID(from completion: CKRecord) throws -> CKRecord.ID {

@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="25436" systemVersion="25G83" minimumToolsVersion="Automatic" sourceLanguage="Swift" usedWithCloudKit="YES" userDefinedModelVersionIdentifier="">
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="25436" systemVersion="26B131" minimumToolsVersion="Automatic" sourceLanguage="Swift" usedWithCloudKit="YES" userDefinedModelVersionIdentifier="">
     <entity name="Chore" representedClassName="Chore" syncable="YES" codeGenerationType="class">
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="icon" optional="YES" attributeType="Binary"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="interval" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
-        <attribute name="priority" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="priority" attributeType="Boolean" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="recurrence" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
-        <attribute name="rotates" optional="YES" attributeType="Boolean" usesScalarValueType="YES"/>
         <attribute name="scheduledDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="title" optional="YES" attributeType="String"/>
         <attribute name="weekdays" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
-        <relationship name="assignees" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Resident" inverseName="assignedChores" inverseEntity="Resident"/>
         <relationship name="completions" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Completion" inverseName="chore" inverseEntity="Completion"/>
+        <relationship name="creator" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Resident" inverseName="createdChores" inverseEntity="Resident"/>
         <relationship name="household" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Household" inverseName="chores" inverseEntity="Household"/>
     </entity>
     <entity name="Completion" representedClassName="Completion" syncable="YES" codeGenerationType="class">
@@ -35,8 +34,8 @@
         <attribute name="name" optional="YES" attributeType="String"/>
         <attribute name="photoData" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <relationship name="administeredHouseholds" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Household" inverseName="admin" inverseEntity="Household"/>
-        <relationship name="assignedChores" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Chore" inverseName="assignees" inverseEntity="Chore"/>
         <relationship name="completions" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Completion" inverseName="completedBy" inverseEntity="Completion"/>
+        <relationship name="createdChores" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Chore" inverseName="creator" inverseEntity="Chore"/>
         <relationship name="household" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Household" inverseName="residents" inverseEntity="Household"/>
     </entity>
 </model>
