@@ -130,13 +130,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         var pendind: [CKRecord] = []
         var failureCount = result.failureCount
         
-        let schefuled = candidates.filter { !isUnscheduled($0) }
-        if schefuled.isEmpty {
+        let scheduled = candidates.filter { !isUnscheduled($0) }
+        if !scheduled.isEmpty {
             let completed = try await completedTaskIDs(for: day, timeZone: timeZone)
             failureCount += completed.failureCount
             
             if completed.failureCount == 0 {
-                pendind.append(contentsOf: schefuled.filter {
+                pendind.append(contentsOf: scheduled.filter {
                     !completed.taskIDs.contains($0.recordID)
                 })
             }
