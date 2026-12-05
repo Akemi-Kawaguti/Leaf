@@ -329,7 +329,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return try await listCompletions(for: day, timeZone: timeZone, in: household)
     }
     
-    private func listCompletions(for day: Date, timeZone: TimeZone, in household: (database: CKDatabase, zoneID: CKRecordZone.ID)) async throws -> (completions: [CKRecord], failureCount: Int) {
+    private func listCompletions(for day: Date,timeZone: TimeZone,in household: (database: CKDatabase, zoneID: CKRecordZone.ID),desiredKeys: [CKRecord.FieldKey]? = nil) async throws -> (completions: [CKRecord], failureCount: Int) {
         
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -342,7 +342,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         
         let query = CKQuery(recordType: "Completion", predicate: predicate)
         
-        let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+        let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database, desiredKeys: desiredKeys)
         
         return (completions: result.records, failureCount: result.failureCount)
     }
@@ -358,7 +358,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         
         let query = CKQuery(recordType: "Completion", predicate: predicate)
         
-        return try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
+        return try await fetchRecords(matching: query, in: household.zoneID, database: household.database, desiredKeys: [])
     }
     
     func completionCounts(during interval: DateInterval) async throws -> (counts: [CKRecord.ID: Int], failureCount: Int) {
@@ -407,7 +407,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     private func completedTaskIDs(for day: Date, timeZone: TimeZone, in household: (database: CKDatabase, zoneID: CKRecordZone.ID)) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
-        let result = try await listCompletions(for: day, timeZone: timeZone, in: household)
+        let result = try await listCompletions(for: day, timeZone: timeZone, in: household, desiredKeys: ["chore"])
         var taskIDs = Set<CKRecord.ID>()
         var failureCount = result.failureCount
         
