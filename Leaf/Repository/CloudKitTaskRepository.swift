@@ -108,6 +108,12 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await household.database.save(record)
     }
 
+    /// Builds an unsaved, pending task record from a draft.
+    ///
+    /// - Parameters:
+    ///   - draft: The user-entered task fields.
+    ///   - id: The record identifier, including the destination household zone.
+    /// - Returns: A new `Task` record ready to save.
     func makeTaskRecord(from draft: ChoreDraft, id: CKRecord.ID) -> CKRecord {
         let record = CKRecord(recordType: "Task", recordID: id)
         apply(draft, to: record)
