@@ -8,6 +8,11 @@
 import Foundation
 import CloudKit
 
+/// Manages household sharing, tasks, and task completions in CloudKit.
+///
+/// Each account can own or participate in one household. The owner accesses
+/// the household zone through the private database. Invited residents access
+/// the same zone through their shared database after accepting the invitation.
 struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     func createHousehold() async throws {
@@ -24,6 +29,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         )
     }
     
+    /// Applies the one-household rule using the supplied lookup and save operations.
+    ///
+    /// - Parameters:
+    ///   - lookupZone: Looks up the household zone in the requested database
+    ///     scope. Returns `nil` when the user has no household in that scope.
+    ///   - saveZone: Saves the new household zone. Called only when both the
+    ///     shared and private lookups return `nil`.
+    /// - Throws: `CloudKitError.alreadyParticipatesInHousehold` if the shared
+    ///   lookup finds a household, or an error from either supplied operation.
     func createHousehold(
         lookupZone: (CKDatabase.Scope) async throws -> CKRecordZone.ID?,
         saveZone: (CKRecordZone) async throws -> Void
