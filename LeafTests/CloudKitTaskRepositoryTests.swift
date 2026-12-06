@@ -95,6 +95,27 @@ struct CloudKitHolseholdIntegrationTests {
         _ = try await privateDatabase.deleteRecordZone(withID: expectedZoneID)
     }
     
+    @Test("A resident who already participates cannot create another household")
+    @MainActor
+    func creatingHouseholdThrowsWhenUserAlreadyParticipates() async {
+        let repository = CloudKitTaskRepository()
+        let sharedZoneID = CKRecordZone.ID(
+            zoneName: "Household",
+            ownerName: "household-owner"
+        )
+
+        await #expect(throws: CloudKitError.alreadyParticipatesInHousehold) {
+            try await repository.createHousehold(
+                lookupZone: { scope in
+                    scope == .shared ? sharedZoneID : nil
+                },
+                saveZone: { _ in
+                    Issue.record("A resident who already participates must not create a zone.")
+                }
+            )
+        }
+    }
+    
     @Test("Preparing a share saves it on the existing household zone")
     @MainActor
     func preparingShareSavesItOnExistingHouseholdZone() async throws {

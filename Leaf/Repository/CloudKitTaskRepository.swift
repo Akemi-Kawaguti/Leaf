@@ -12,23 +12,31 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     func createHousehold() async throws {
         let container = CKContainer.default()
-        let sharedDatabase = container.sharedCloudDatabase
-        let privateDatabase = container.privateCloudDatabase
         
-        let sharedHouseholdZoneID = try await findHouseholdZoneID(in: sharedDatabase)
-        
-        if sharedHouseholdZoneID != nil {
+        try await createHousehold(
+            lookupZone: { scope in
+                let database = container.database(with: scope)
+                return try await findHouseholdZoneID(in: database)
+            },
+            saveZone: { zone in
+                _ = try await container.privateCloudDatabase.save(zone)
+            }
+        )
+    }
+    
+    func createHousehold(
+        lookupZone: (CKDatabase.Scope) async throws -> CKRecordZone.ID?,
+        saveZone: (CKRecordZone) async throws -> Void
+    ) async throws {
+        if try await lookupZone(.shared) != nil {
             throw CloudKitError.alreadyParticipatesInHousehold
         }
         
-        let privateHouseholdZoneID = try await findHouseholdZoneID(in: privateDatabase)
-        
-        if privateHouseholdZoneID != nil {
+        if try await lookupZone(.private) != nil {
             return
         }
         
-        let householdZone = CKRecordZone(zoneName: "Household")
-        _ = try await privateDatabase.save(householdZone)
+        try await saveZone(CKRecordZone(zoneName: "Household"))
     }
     
     func prepareHouseholdShare() async throws -> CKShare {
