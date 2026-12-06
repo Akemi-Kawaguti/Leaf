@@ -80,13 +80,17 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     func createTask(_ draft: ChoreDraft) async throws {
         let household = try await resolveHousehold()
-        
         let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
-        let taskRecord = CKRecord(recordType: "Task", recordID: taskID)
-        apply(draft, to: taskRecord)
-        taskRecord["status"] = "pending"
-        
-        _ = try await household.database.save(taskRecord)
+
+        let record = makeTaskRecord(from: draft, id: taskID)
+        _ = try await household.database.save(record)
+    }
+
+    func makeTaskRecord(from draft: ChoreDraft, id: CKRecord.ID) -> CKRecord {
+        let record = CKRecord(recordType: "Task", recordID: id)
+        apply(draft, to: record)
+        record["status"] = "pending"
+        return record
     }
     
     private func apply(_ draft: ChoreDraft, to record: CKRecord) {
