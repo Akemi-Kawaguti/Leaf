@@ -116,6 +116,25 @@ struct CloudKitHolseholdIntegrationTests {
         }
     }
     
+    @Test("Creating household succeeds without saving another one when user already owns one")
+    @MainActor
+    func creatingHouseholdSucceedsWithoutSavingWhenUserAlreadyOwnsOne() async throws {
+        let repository = CloudKitTaskRepository()
+        let privateZoneID = CKRecordZone.ID(
+            zoneName: "Household",
+            ownerName: "house-owner"
+        )
+        
+        try await repository.createHousehold(
+            lookupZone: { scope in
+                scope == .private ? privateZoneID : nil
+            },
+            saveZone: { _ in
+                Issue.record("Saving a new zone was unexpected because the user already owns a household.")
+            }
+        )
+    }
+    
     @Test("Preparing a share saves it on the existing household zone")
     @MainActor
     func preparingShareSavesItOnExistingHouseholdZone() async throws {
