@@ -12,6 +12,39 @@ import Foundation
 
 @Suite("CloudKit task repository")
 struct CloudKitTaskRepositoryTests {
+    
+    @Test("Creating a household adds the Household zone to the private database")
+    @MainActor
+    func creatingHouseholdAddsZoneToPrivateDatabase() async throws {
+        let repository = CloudKitTaskRepository()
+        let container = CKContainer.default()
+        let privateDatabase = container.privateCloudDatabase
+
+        let privateZonesBefore = try await privateDatabase.allRecordZones()
+        let sharedZonesBefore = try await container.sharedCloudDatabase.allRecordZones()
+
+        try #require(
+            !privateZonesBefore.contains { $0.zoneID.zoneName == "Household" },
+            "This test requires an account without an owned household."
+        )
+        try #require(
+            !sharedZonesBefore.contains { $0.zoneID.zoneName == "Household" },
+            "This test requires an account without a shared household."
+        )
+
+        let expectedZoneID = CKRecordZone(zoneName: "Household").zoneID
+
+        try await repository.createHousehold()
+
+        do {
+            let zones = try await privateDatabase.allRecordZones()
+            #expect(zones.contains { $0.zoneID == expectedZoneID })
+        } catch {
+            Issue.record(error)
+        }
+
+        _ = try await privateDatabase.deleteRecordZone(withID: expectedZoneID)
+    }
 
     @Test("A new task starts pending and uses the provided record ID")
     func newTaskHasPendingStatusAndUsesProvidedID() {
