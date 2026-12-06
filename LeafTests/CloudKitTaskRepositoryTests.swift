@@ -45,6 +45,53 @@ struct CloudKitTaskRepositoryTests {
 
         _ = try await privateDatabase.deleteRecordZone(withID: expectedZoneID)
     }
+    
+    @Test("Preparing a share saves it on the existing household zone")
+    @MainActor
+    func preparingShareSavesItOnExistingHouseholdZone() async throws {
+        let repository = CloudKitTaskRepository()
+        let database = CKContainer.default().privateCloudDatabase
+        let zone = CKRecordZone(zoneName: "Household")
+
+        let existingZones = try await database.allRecordZones()
+        try #require(
+            !existingZones.contains { $0.zoneID == zone.zoneID },
+            "This test requires an account without an existing household zone."
+        )
+
+        let savedZone = try await database.save(zone)
+
+        do {
+            let share = try await repository.prepareHouseholdShare()
+
+            let reloadedZone = try await database.recordZone(for: savedZone.zoneID)
+            let shareReference = try #require(reloadedZone.share)
+
+            #expect(share.recordID.zoneID == savedZone.zoneID)
+            #expect(shareReference.recordID == share.recordID)
+        } catch {
+            Issue.record(error)
+        }
+
+        _ = try await database.deleteRecordZone(withID: savedZone.zoneID)
+    }
+    
+    @Test("Preparing a share throws when the user has no household")
+    @MainActor
+    func preparingShareThrowsWhenHouseholdIsMissing() async throws {
+        let repository = CloudKitTaskRepository()
+        let database = CKContainer.default().privateCloudDatabase
+        let zones = try await database.allRecordZones()
+
+        try #require(
+            !zones.contains { $0.zoneID.zoneName == "Household" },
+            "This test requires a private database without a Household zone."
+        )
+
+        await #expect(throws: CloudKitError.cannotFindHousehold) {
+            _ = try await repository.prepareHouseholdShare()
+        }
+    }
 
     @Test("A new task starts pending and uses the provided record ID")
     func newTaskHasPendingStatusAndUsesProvidedID() {
