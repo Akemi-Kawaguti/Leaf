@@ -10,12 +10,19 @@ import SwiftUI
 struct AddMembersView: View {
     
     let repository: any TaskRepositoryProtocol
+    let onFinish: () -> Void
     
     var body: some View {
-        InviteMembersButton(repository: repository)
+        VStack {
+            InviteMembersButton(repository: repository)
+            
+            ComponentButton(textButton: "Registrar tarefas") {
+                onFinish()
+            }
+        }
     }
 }
 
 #Preview {
-    AddMembersView(repository: CloudKitTaskRepository())
+    AddMembersView(repository: CloudKitTaskRepository(), onFinish: {})
 }

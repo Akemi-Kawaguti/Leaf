@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct CreateProfileView: View {
+    
+    let onAddMembers: () -> Void
 
     @State private var selectedPage = 0
     @State private var name = ""
@@ -121,7 +123,7 @@ struct CreateProfileView: View {
             ComponentButton(
                 textButton: "Adicionar membros"
             ) {
-                // Ação de adicionar membros futuramente
+                onAddMembers()
             }
             .frame(maxWidth: .infinity)
 
@@ -134,6 +136,6 @@ struct CreateProfileView: View {
 }
 
 #Preview {
-    CreateProfileView()
+    CreateProfileView(onAddMembers: {})
 }
 
