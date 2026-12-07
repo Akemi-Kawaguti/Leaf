@@ -13,13 +13,6 @@ struct AppToolbar: ToolbarContent {
 
     var body: some ToolbarContent {
         
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(action: onNotificacoes) {
-                Image(systemName: "bell")
-            }
-            .accessibilityLabel("Notificações das tarefas")
-        }
-
        
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
 
