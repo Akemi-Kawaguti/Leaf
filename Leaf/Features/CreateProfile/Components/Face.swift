@@ -18,6 +18,27 @@ enum Face: String, CaseIterable, Identifiable {
     case avatar8 = "Avatar8"
     case avatar9 = "Avatar9"
     case avatar10 = "Avatar10"
+    case avatar11 = "Avatar11"
+    case avatar12 = "Avatar12"
+    case avatar13 = "Avatar13"
+    case avatar14 = "Avatar14"
+    case avatar15 = "Avatar15"
+    case avatar16 = "Avatar16"
+    case avatar17 = "Avatar17"
+    case avatar18 = "Avatar18"
+    case avatar19 = "Avatar19"
+    case avatar20 = "Avatar20"
+    case avatar21 = "Avatar21"
+    case avatar22 = "Avatar22"
+    case avatar23 = "Avatar23"
+    case avatar24 = "Avatar24"
+    case avatar25 = "Avatar25"
+    case avatar26 = "Avatar26"
+    case avatar27 = "Avatar27"
+    case avatar28 = "Avatar28"
+    case avatar29 = "Avatar29"
+    case avatar30 = "Avatar30"
 
     var id: String { rawValue }
+    var assetName: String { rawValue }
 }
