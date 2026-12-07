@@ -5,13 +5,12 @@
 //  Created by Tais Akemi Kawaguti on 02/12/26.
 //
 
-
 import SwiftUI
 
 struct ProfilePhoto: View {
     @Environment(\.colorScheme) private var colorScheme
 
-    var imageName: String = "Avatar1"
+    let imageName: String
 
     private var avatarBackground: Color {
         colorScheme == .dark ? Color.gray.opacity(0.35) : Color.gray.opacity(0.15)
@@ -32,5 +31,5 @@ struct ProfilePhoto: View {
 }
 
 #Preview {
-    ProfilePhoto()
+    ProfilePhoto(imageName: "Avatar1")
 }

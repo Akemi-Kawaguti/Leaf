@@ -7,17 +7,18 @@
 
 import Foundation
 
-enum Face: String, CaseIterable, Identifiable {
-    case avatar1 = "Avatar1"
-    case avatar2 = "Avatar2"
-    case avatar3 = "Avatar3"
-    case avatar4 = "Avatar4"
-    case avatar5 = "Avatar5"
-    case avatar6 = "Avatar6"
-    case avatar7 = "Avatar7"
-    case avatar8 = "Avatar8"
-    case avatar9 = "Avatar9"
-    case avatar10 = "Avatar10"
+struct Face: Identifiable, Hashable {
+    let index: Int
+    let assetName: String
 
-    var id: String { rawValue }
+    var id: String { assetName }
+
+    static let totalCount = 30
+    static let prefix = "Avatar" 
+
+    static let allCases: [Face] = (1...totalCount).map { number in
+        Face(index: number, assetName: "\(prefix)\(number)")
+    }
+
+    static var avatar1: Face { allCases[0] }
 }
