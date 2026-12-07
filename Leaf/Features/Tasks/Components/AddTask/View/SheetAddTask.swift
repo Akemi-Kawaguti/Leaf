@@ -19,6 +19,7 @@ struct SheetAddTask: View {
     @State private var selectedDays: Set<Int> = []
 
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
+
     private let minTitleLength = 3
     private let maxTitleLength = 50
 
@@ -41,11 +42,8 @@ struct SheetAddTask: View {
                     )
 
                     iconSection
-
                     schedulingSection
-
                     recurrenceSection
-
                     prioritySection
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,11 +84,11 @@ struct SheetAddTask: View {
                 Divider()
                     .overlay(Color(.systemGray3))
 
-                HStack {
+                HStack(spacing: 8) {
                     Text("Data")
-                        .font(.system(size: 14))
+                        .font(.system(size: 17))
 
-                    Spacer()
+                    Spacer(minLength: 4)
 
                     DatePicker(
                         "",
@@ -99,8 +97,8 @@ struct SheetAddTask: View {
                     )
                     .labelsHidden()
                     .datePickerStyle(.compact)
-                    .background(Color(.systemGray4))
-                    .clipShape(Capsule())
+                    .environment(\.locale, Locale(identifier: "pt_BR"))
+                    .fixedSize()
 
                     DatePicker(
                         "",
@@ -109,8 +107,8 @@ struct SheetAddTask: View {
                     )
                     .labelsHidden()
                     .datePickerStyle(.compact)
-                    .background(Color(.systemGray4))
-                    .clipShape(Capsule())
+                    .environment(\.locale, Locale(identifier: "pt_BR"))
+                    .fixedSize()
                 }
             }
         }
@@ -246,6 +244,7 @@ struct SheetsToolbar: ToolbarContent {
 }
 
 private extension View {
+
     func toggleContainerStyle() -> some View {
         self
             .padding(.horizontal, 16)
