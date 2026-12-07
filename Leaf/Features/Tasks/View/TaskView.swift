@@ -10,24 +10,48 @@ import CloudKit
 import Combine
 
 struct TaskView: View {
-    
+
     private let repository = CloudKitTaskRepository()
-    
+
     @State private var taskList: (tasks: [CKRecord], failureCount: Int)?
     @State private var refreshID = UUID()
-    
+    @State private var showAddTask = false
+
     var body: some View {
-        VStack {
-            Text("Task View")
+        NavigationStack {
+            VStack {
+                Spacer()
+            }
+            .navigationTitle("Tarefas")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                AppToolbar(
+                    onNotificacoes: {
+                        
+                    },
+                    onAdicionar: {
+                        showAddTask = true
+                    }
+                )
+            }
+            .sheet(isPresented: $showAddTask) {
+                SheetAddTask()
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .householdDatabaseDidChange)) { _ in
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .householdDatabaseDidChange
+            )
+        ) { _ in
             refreshID = UUID()
         }
         .task(id: refreshID) {
             await reloadTasks()
         }
     }
-    
+
     @MainActor
     private func reloadTasks() async {
         do {
@@ -44,3 +68,4 @@ struct TaskView: View {
 #Preview {
     TaskView()
 }
+
