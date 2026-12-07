@@ -4,12 +4,6 @@
 <dict>
 	<key>CKSharingSupported</key>
 	<true/>
-	<key>UIAppFonts</key>
-	<array>
-		<string>Grandstander-Bold.ttf</string>
-		<string>Grandstander-ExtraBold.ttf</string>
-		<string>Grandstander-Regular.ttf</string>
-	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
