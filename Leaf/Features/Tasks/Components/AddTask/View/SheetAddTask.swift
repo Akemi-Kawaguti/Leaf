@@ -13,18 +13,28 @@ struct SheetAddTask: View {
 
     @State private var taskTitle = ""
     @State private var isScheduled = false
+    @State private var scheduledDate = Date()
     @State private var isPriority = false
     @State private var repeatsTask = false
+    @State private var selectedDays: Set<Int> = []
 
-    private var isTitleEmpty: Bool {
-        taskTitle.trimmingCharacters(in: .whitespaces).isEmpty
+    private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
+    private let minTitleLength = 3
+    private let maxTitleLength = 50
+
+    private var trimmedTitle: String {
+        taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var isTitleInvalid: Bool {
+        trimmedTitle.count < minTitleLength ||
+        trimmedTitle.count > maxTitleLength
     }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
-
                     TaskTextField(
                         text: $taskTitle,
                         placeholder: "Título"
@@ -32,16 +42,13 @@ struct SheetAddTask: View {
 
                     iconSection
 
-                    OptionToggle(
-                        text: "Agendar Tarefa",
-                        isOn: $isScheduled
-                    )
-                    .toggleContainerStyle()
-
-                    prioritySection
+                    schedulingSection
 
                     recurrenceSection
+
+                    prioritySection
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
@@ -51,12 +58,11 @@ struct SheetAddTask: View {
                     onConfirm: { saveTask() },
                     onClose: { dismiss() },
                     title: "Nova Tarefa",
-                    isConfirmDisabled: isTitleEmpty
+                    isConfirmDisabled: isTitleInvalid
                 )
             }
         }
     }
-
 
     private var iconSection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -66,8 +72,115 @@ struct SheetAddTask: View {
                 .fill(Color(.systemGray6))
                 .frame(height: 188)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var schedulingSection: some View {
+        VStack(spacing: 10) {
+            OptionToggle(
+                text: "Agendar Tarefa",
+                isOn: $isScheduled
+            )
+
+            if isScheduled {
+                Divider()
+                    .overlay(Color(.systemGray3))
+
+                HStack {
+                    Text("Data")
+                        .font(.system(size: 14))
+
+                    Spacer()
+
+                    DatePicker(
+                        "",
+                        selection: $scheduledDate,
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .background(Color(.systemGray4))
+                    .clipShape(Capsule())
+
+                    DatePicker(
+                        "",
+                        selection: $scheduledDate,
+                        displayedComponents: .hourAndMinute
+                    )
+                    .labelsHidden()
+                    .datePickerStyle(.compact)
+                    .background(Color(.systemGray4))
+                    .clipShape(Capsule())
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(Color(.systemGray5))
+        .clipShape(RoundedRectangle(cornerRadius: 26))
+        .animation(.easeInOut(duration: 0.25), value: isScheduled)
+    }
+
+    private var recurrenceSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("Recorrência")
+
+            VStack(spacing: 10) {
+                OptionToggle(
+                    text: "Repetir Tarefa",
+                    isOn: $repeatsTask
+                )
+
+                if repeatsTask {
+                    Divider()
+                        .overlay(Color(.systemGray3))
+
+                    weekdaySelector
+                        .transition(
+                            .opacity.combined(with: .move(edge: .top))
+                        )
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(Color(.systemGray5))
+            .clipShape(RoundedRectangle(cornerRadius: 26))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(.easeInOut(duration: 0.25), value: repeatsTask)
+    }
+
+    private var weekdaySelector: some View {
+        HStack(spacing: 4) {
+            ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
+                Button {
+                    if selectedDays.contains(index) {
+                        selectedDays.remove(index)
+                    } else {
+                        selectedDays.insert(index)
+                    }
+                } label: {
+                    Text(day)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 40, height: 40)
+                        .background {
+                            Circle()
+                                .fill(
+                                    selectedDays.contains(index)
+                                    ? Color("AccentColor")
+                                    : Color(.systemGray4)
+                                )
+                        }
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
 
     private var prioritySection: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -79,21 +192,8 @@ struct SheetAddTask: View {
             )
             .toggleContainerStyle()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-
-    private var recurrenceSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Recorrência")
-
-            OptionToggle(
-                text: "Repetir tarefa",
-                isOn: $repeatsTask
-            )
-            .toggleContainerStyle()
-        }
-    }
-
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
@@ -101,19 +201,22 @@ struct SheetAddTask: View {
             .foregroundStyle(.secondary)
     }
 
-
     private func saveTask() {
-        print("Título: \(taskTitle)")
+        guard !isTitleInvalid else { return }
+
+        print("Título: \(trimmedTitle)")
         print("Agendada: \(isScheduled)")
+        print("Data: \(scheduledDate)")
         print("Prioridade: \(isPriority)")
         print("Recorrência: \(repeatsTask)")
+        print("Dias selecionados: \(selectedDays.sorted())")
 
         dismiss()
     }
 }
 
-
 struct SheetsToolbar: ToolbarContent {
+
     let onConfirm: () -> Void
     let onClose: () -> Void
     let title: String
@@ -125,7 +228,8 @@ struct SheetsToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .principal) {
-            Text(title).font(.headline)
+            Text(title)
+                .font(.headline)
         }
 
         ToolbarItem(placement: .confirmationAction) {
@@ -136,6 +240,7 @@ struct SheetsToolbar: ToolbarContent {
             .buttonStyle(.glassProminent)
             .tint(Color("AccentColor"))
             .opacity(isConfirmDisabled ? 0.5 : 1)
+            .disabled(isConfirmDisabled)
         }
     }
 }
@@ -144,8 +249,8 @@ private extension View {
     func toggleContainerStyle() -> some View {
         self
             .padding(.horizontal, 16)
-            .frame(height: 52)
-            .background(Color(.systemGray6))
+            .frame(height: 68)
+            .background(Color(.systemGray5))
             .clipShape(Capsule())
     }
 }
