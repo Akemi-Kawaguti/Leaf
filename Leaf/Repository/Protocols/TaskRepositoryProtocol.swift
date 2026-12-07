@@ -173,5 +173,10 @@ protocol TaskRepositoryProtocol {
     ///   `CloudKitError.unexpectedRecordType` if has an unexpected type,
     ///   `CloudKitError.taskCreatorRequired` if has a different or unknown creator, or the delete fails.
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID
+    
+    /// Registers for database changes in the private and shared CloudKit databases.
+    ///
+    /// Existing subscriptions with the household subscription identifiers are reused.
+    /// - Throws: A CloudKit error if subscriptions cannot be retrieved or saved.
     func registerHouseholdSubscriptions() async throws
 }

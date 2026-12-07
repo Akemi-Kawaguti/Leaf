@@ -9,10 +9,12 @@ import Foundation
 import UIKit
 import CloudKit
 
+/// Configures household change notifications and connects new scenes to the delegate that handles CloudKit invitations.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     
     private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
     
+    /// Assigns the Leaf scene delegate to a connecting scene session.
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(
             name: nil,
@@ -23,6 +25,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return configuration
     }
     
+    /// Registers for remote notifications and starts household subscription setup.
+    ///
+    /// Subscription registration continues asynchronously after launch.
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]?) -> Bool {
         application.registerForRemoteNotifications()
         
@@ -37,6 +42,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
     
+    /// Posts a local household-change notification for recognized CloudKit subscriptions.
+    ///
+    /// Observers can use the notification to refresh their data. This handler reports `.noData` because it performs no fetch itself.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         guard let notification = CKNotification(fromRemoteNotificationDictionary: userInfo),
               let subscriptionID = notification.subscriptionID else {
