@@ -330,6 +330,10 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (database: database, task: task)
     }
     
+    /// Builds a stable completion identifier in the task's zone.
+    ///
+    /// An unscheduled task uses the same identifier for every completion attempt.
+    /// A scheduled or repeating task uses one identifier per occurrence day, calculated in the supplied time zone.
     private func completionID(for task: CKRecord, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord.ID {
         
         let taskID = task.recordID
@@ -350,7 +354,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return CKRecord.ID(recordName: recordName, zoneID: taskID.zoneID)
     }
     
-    private func makeCompletion(id: CKRecord.ID, for taskID: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) -> CKRecord {
+    /// Builds an unsaved completion record linked to its task.
+    ///
+    /// - Parameters:
+    ///   - id: The completion identifier for this occurrence.
+    ///   - taskID: The task to reference. Deleting it also deletes the linked completion.
+    ///   - occurrenceDate: The occurrence being marked complete. The record stores this value in `occurrenceDate` and the current time in `completedAt`.
+    private func makeCompletion(id: CKRecord.ID, for taskID: CKRecord.ID, occurrenceDate: Date) -> CKRecord {
         let completion = CKRecord(recordType: "Completion", recordID: id)
         completion["chore"] = CKRecord.Reference(recordID: taskID, action: .deleteSelf)
         completion["occurrenceDate"] = occurrenceDate
@@ -377,8 +387,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let completion = makeCompletion(
             id: idForOccurrence,
             for: task.recordID,
-            occurrenceDate: occurrenceDate,
-            timeZone: timeZone
+            occurrenceDate: occurrenceDate
         )
         
         do {
@@ -432,6 +441,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (completions: result.records, failureCount: result.failureCount)
     }
     
+    /// Fetches household completions by the time they were actually recorded.
+    ///
+    /// The query includes `completedAt` values from the start of the interval
+    /// up to, but excluding, its end. It requests only the system fields needed
+    /// to attribute each completion to its creator.
+    ///
+    /// - Returns: The matching records that loaded and the individual failure count.
+    /// - Throws: An error if the household cannot be resolved or the query fails.
     private func fetchCompletions(completedDuring interval: DateInterval) async throws -> (records: [CKRecord], failureCount: Int) {
         let household = try await resolveHousehold()
         
@@ -478,6 +495,10 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (counts: counts, failureCount: failureCount)
     }
     
+    /// Reads the task identifier from a completion's `chore` reference.
+    ///
+    /// - Throws: `CloudKitError.missingChoreReference` if the field is absent
+    ///   or does not contain a record reference.
     private func completedTaskID(from completion: CKRecord) throws -> CKRecord.ID {
         guard let reference = completion["chore"] as? CKRecord.Reference else {
             throw CloudKitError.missingChoreReference
@@ -556,6 +577,17 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return task["scheduledDate"] == nil && repeatDays.isEmpty
     }
     
+    /// Finds which unscheduled tasks in a batch were completed before a cutoff.
+    ///
+    /// - Parameters:
+    ///   - taskIDs: The task identifiers to check. An empty batch returns
+    ///     immediately with no matches or failures.
+    ///   - endOfDay: The exclusive upper bound for the stored `completedAt` value.
+    ///   - zoneID: The household zone containing the completion records.
+    ///   - database: The database through which the user accesses that zone.
+    /// - Returns: Distinct task identifiers and a failure count covering unreadable
+    ///   records and missing task references.
+    /// - Throws: A CloudKit error if the completion query fails.
     private func completedUnscheduledTaskIDs(
         for taskIDs: [CKRecord.ID],
         before endOfDay: Date,
