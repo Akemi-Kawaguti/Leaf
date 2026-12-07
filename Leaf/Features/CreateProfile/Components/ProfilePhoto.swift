@@ -5,8 +5,7 @@
 //  Created by Tais Akemi Kawaguti on 02/12/26.
 //
 
-<<<<<<< Updated upstream
-=======
+
 import SwiftUI
 
 struct ProfilePhoto: View {
@@ -35,4 +34,3 @@ struct ProfilePhoto: View {
 #Preview {
     ProfilePhoto()
 }
->>>>>>> Stashed changes
