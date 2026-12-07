@@ -121,6 +121,9 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return record
     }
     
+    /// Copies the editable draft fields into the task record in memory.
+    ///
+    /// Replaces the title, icon, priority, and repeat days. A `nil` scheduled date clears any date already stored on the record.
     private func apply(_ draft: ChoreDraft, to record: CKRecord) {
         record["title"] = draft.title
         record["iconKey"] = draft.iconKey
@@ -510,6 +513,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (taskIDs: taskIDs, failureCount: failureCount)
     }
     
+    /// Returns the Leaf weekday for the given instant in the supplied time zone, using the Gregorian calendar.
     private func weekday(for day: Date, timeZone: TimeZone) -> WeekDay {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -528,11 +532,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         }
     }
     
+    /// Returns whether the task's stored repeat days include the given weekday.
     private func repeats(_ task: CKRecord, on weekday: WeekDay) -> Bool {
         let repeatDays = task["repeatDays"] as? [String] ?? []
         return repeatDays.contains(weekday.rawValue)
     }
     
+    /// Returns whether the task's explicit scheduled date falls on the given calendar day in the supplied time zone.
     private func isScheduled(_ task: CKRecord, on day: Date, timeZone: TimeZone) -> Bool {
         guard let scheduledDate = task["scheduledDate"] as? Date else {
             return false
@@ -544,6 +550,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return calendar.isDate(scheduledDate, inSameDayAs: day)
     }
     
+    /// Returns whether the task has neither a scheduled date nor any repeat days.
     private func isUnscheduled(_ task: CKRecord) -> Bool {
         let repeatDays = task["repeatDays"] as? [String] ?? []
         return task["scheduledDate"] == nil && repeatDays.isEmpty
@@ -593,6 +600,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (taskIDs: completedIDs, failureCount: failureCount)
     }
     
+    /// Determines whether the task belongs on the household schedule for a day.
+    ///
+    /// A task occurs on its explicit scheduled date. It also occurs on matching
+    /// repeat days, starting on the scheduled date when one is present.
+    /// An unscheduled task occurs from its creation day onward, provided its
+    /// creation date is available.
+    ///
+    /// The caller checks completion history separately to determine whether
+    /// the task is still pending on that day.
     private func occurs(_ task: CKRecord, on day: Date, timeZone: TimeZone) -> Bool {
         if isScheduled(task, on: day, timeZone: timeZone) {
             return true
