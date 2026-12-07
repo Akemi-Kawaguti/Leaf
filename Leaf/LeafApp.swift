@@ -17,7 +17,7 @@ struct LeafApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            OnboardingFlowView()
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
         }
     }
