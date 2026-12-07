@@ -231,6 +231,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: tasks, failureCount: failureCount)
     }
     
+    /// Fetches all pages of a query and collects the records that load successfully.
+    ///
+    /// - Parameters:
+    ///   - query: The record type and conditions to match.
+    ///   - zoneID: The zone in which to run the query.
+    ///   - database: The database through which the user accesses the zone.
+    ///   - desiredKeys: Fields to fetch on every page. Use `nil` for all fields or an empty array for system fields only.
+    /// - Returns: The successfully loaded records and the number of individual record results that failed across all pages.
+    /// - Throws: A CloudKit error if a page request fails. In that case, the method propagates the error instead of returning a partial result.
     private func fetchRecords(
         matching query: CKQuery,
         in zoneID: CKRecordZone.ID,
@@ -272,6 +281,12 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (records: records, failureCount: failureCount)
     }
     
+    /// Resolves the household database and checks that the supplied ID belongs
+    /// to the household zone. The task record itself is not fetched.
+    ///
+    /// - Parameter taskID: The record identifier whose zone must match the household.
+    /// - Returns: The database associated with the current household.
+    /// - Throws: `CloudKitError.taskOutsideHousehold` if the zones differ, or an error from resolving the household.
     private func databaseForTask(withID taskID: CKRecord.ID) async throws -> CKDatabase {
         let household = try await resolveHousehold()
 
@@ -282,6 +297,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return household.database
     }
     
+    /// Fetches a household task and verifies that the current user created it.
+    ///
+    /// - Parameter taskID: The identifier of the task to edit, complete, or delete.
+    /// - Returns: The fetched task and the database to use for the mutation.
+    /// - Throws: `CloudKitError.unexpectedRecordType` if the record is not a task,
+    ///   or `CloudKitError.taskCreatorRequired` if its creator is missing or differs from the current user.
+    ///   Household and CloudKit lookup errors also propagate.
     private func taskForMutation(withID taskID: CKRecord.ID) async throws -> (database: CKDatabase, task: CKRecord) {
         let database = try await databaseForTask(withID: taskID)
         let task = try await database.record(for: taskID)
@@ -608,6 +630,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return try await database.deleteRecord(withID: task.recordID)
     }
     
+    /// Registers for background change notifications from the supplied database.
+    ///
+    /// If a subscription with this identifier already exists, the method returns without modifying it.
+    ///
+    /// - Parameters:
+    ///   - database: The private or shared database to observe.
+    ///   - id: The stable subscription identifier used to recognize its notifications.
+    /// - Throws: A CloudKit error if fetching or saving subscriptions fails.
     private func registerSubscription(in database: CKDatabase, id: String) async throws {
         
         let exists = try await database.allSubscriptions()
@@ -631,6 +661,11 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         try await registerSubscription(in: container.sharedCloudDatabase, id: "household-shared-changes")
     }
     
+    /// Finds the zone named `Household` in the supplied database.
+    ///
+    /// - Returns: The full zone identifier, including its owner, or `nil` if the
+    ///   database contains no matching zone.
+    /// - Throws: A CloudKit error if the zones cannot be fetched.
     private func findHouseholdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         let residence = zones.first { zone in
@@ -640,6 +675,14 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return residence?.zoneID
     }
     
+    /// Locates the current user's household and the database used to access it.
+    ///
+    /// Looks in the shared database first for a household the user joined, then
+    /// in the private database for a household the user owns.
+    ///
+    /// - Returns: The database and zone identifier to use together for household operations.
+    /// - Throws: `CloudKitError.cannotFindHousehold` if neither database contains
+    ///   a household, or a CloudKit error if a lookup fails.
     private func resolveHousehold() async throws -> (database: CKDatabase, zoneID: CKRecordZone.ID) {
         let container = CKContainer.default()
         let sharedDatabase = container.sharedCloudDatabase
