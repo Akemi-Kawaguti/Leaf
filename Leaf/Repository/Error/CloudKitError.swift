@@ -12,4 +12,9 @@ enum CloudKitError: Error {
     case alreadyParticipatesInHousehold
     case unexpectedRecordType
     case alreadyOwnsHousehold
+    case assigneeOutsideHousehold
+    case taskOutsideHousehold
+    case taskCreatorRequired
+    case invalidDayInterval
+    case missingChoreReference
 }

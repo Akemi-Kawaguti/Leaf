@@ -8,13 +8,13 @@
 import SwiftUI
 import CloudKit
 
-struct MembersView: View {
+struct ManagementView: View {
     
     var body: some View {
-        Text("")
+        Text("Management View")
     }
 }
 
 #Preview {
-    MembersView()
+    ManagementView()
 }

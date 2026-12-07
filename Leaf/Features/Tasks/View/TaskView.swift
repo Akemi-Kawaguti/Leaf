@@ -11,14 +11,14 @@ import Combine
 
 struct TaskView: View {
     
-    let repository: any TaskRepositoryProtocol
+    private let repository = CloudKitTaskRepository()
     
     @State private var taskList: (tasks: [CKRecord], failureCount: Int)?
     @State private var refreshID = UUID()
     
     var body: some View {
         VStack {
-            
+            Text("Task View")
         }
         .onReceive(NotificationCenter.default.publisher(for: .householdDatabaseDidChange)) { _ in
             refreshID = UUID()
@@ -42,5 +42,5 @@ struct TaskView: View {
 }
 
 #Preview {
-    TaskView(repository: CloudKitTaskRepository())
+    TaskView()
 }
