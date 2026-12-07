@@ -17,6 +17,7 @@ struct OnboardingFlowView: View {
     
     @State private var path: [OnboardingRoute] = []
     private let repository = CloudKitTaskRepository()
+    let onFinish: () -> Void
     
     var body: some View {
         NavigationStack(path: $path) {
@@ -26,7 +27,7 @@ struct OnboardingFlowView: View {
                     case .createProfile:
                         CreateProfileView(onAddMembers: { path.append(.addMembers) })
                     case .addMembers:
-                        AddMembersView(repository: repository)
+                        AddMembersView(repository: repository, onFinish: onFinish)
                     }
                 }
         }
@@ -34,5 +35,5 @@ struct OnboardingFlowView: View {
 }
 
 #Preview {
-    OnboardingFlowView()
+    OnboardingFlowView(onFinish: {})
 }
