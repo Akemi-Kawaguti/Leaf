@@ -11,16 +11,32 @@ struct SheetEditTask: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var taskTitle = ""
+    private let task: TaskCardData?
+    private let onSave: (TaskCardData) -> Void
+
+    @State private var taskTitle: String
+    @State private var isPriority: Bool
+
     @State private var isScheduled = true
     @State private var scheduledDate = Date()
-    @State private var isPriority = false
     @State private var repeatsTask = true
     @State private var selectedDays: Set<Int> = [1, 5]
 
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
+
     private let minTitleLength = 3
     private let maxTitleLength = 50
+
+    init(
+        task: TaskCardData? = nil,
+        onSave: @escaping (TaskCardData) -> Void = { _ in }
+    ) {
+        self.task = task
+        self.onSave = onSave
+
+        _taskTitle = State(initialValue: task?.title ?? "")
+        _isPriority = State(initialValue: task?.isPriority ?? false)
+    }
 
     private var trimmedTitle: String {
         taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -54,8 +70,10 @@ struct SheetEditTask: View {
             .background(Color(.systemBackground))
             .toolbar {
                 SheetsToolbar(
-                    onConfirm: { saveTask() },
-                    onClose: { dismiss() },
+                    onConfirm: saveTask,
+                    onClose: {
+                        dismiss()
+                    },
                     title: "Editar Tarefa",
                     isConfirmDisabled: isTitleInvalid
                 )
@@ -76,6 +94,7 @@ struct SheetEditTask: View {
 
     private var schedulingSection: some View {
         VStack(spacing: 10) {
+
             OptionToggle(
                 text: "Agendar Tarefa",
                 isOn: $isScheduled
@@ -124,9 +143,11 @@ struct SheetEditTask: View {
 
     private var recurrenceSection: some View {
         VStack(alignment: .leading, spacing: 10) {
+
             sectionTitle("Recorrência")
 
             VStack(spacing: 10) {
+
                 OptionToggle(
                     text: "Repetir Tarefa",
                     isOn: $repeatsTask
@@ -155,6 +176,7 @@ struct SheetEditTask: View {
     private var weekdaySelector: some View {
         HStack(spacing: 4) {
             ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
+
                 Button {
                     if selectedDays.contains(index) {
                         selectedDays.remove(index)
@@ -184,6 +206,7 @@ struct SheetEditTask: View {
 
     private var prioritySection: some View {
         VStack(alignment: .leading, spacing: 10) {
+
             sectionTitle("Prioridade")
 
             OptionToggle(
@@ -216,14 +239,23 @@ struct SheetEditTask: View {
 
     private func saveTask() {
         guard !isTitleInvalid else { return }
+        guard let task else {
+            dismiss()
+            return
+        }
 
-        print("Título: \(trimmedTitle)")
-        print("Agendada: \(isScheduled)")
-        print("Data: \(scheduledDate)")
-        print("Prioridade: \(isPriority)")
-        print("Recorrência: \(repeatsTask)")
-        print("Dias selecionados: \(selectedDays.sorted())")
+        let updatedTask = TaskCardData(
+            title: trimmedTitle,
+            date: task.date,
+            icon: task.icon,
+            memberName: task.memberName,
+            memberAvatar: task.memberAvatar,
+            memberColor: task.memberColor,
+            isPriority: isPriority,
+            isCompleted: task.isCompleted
+        )
 
+        onSave(updatedTask)
         dismiss()
     }
 
