@@ -8,8 +8,10 @@
 import SwiftUI
 import CloudKit
 
+/// A "Convidar" button that prepares the household share and presents the sharing sheet.
 struct InviteMembersButton: View {
     
+    /// The repository that prepares the household share.
     let repository: any TaskRepositoryProtocol
     
     @State private var shareToPresent: CKShare? = nil

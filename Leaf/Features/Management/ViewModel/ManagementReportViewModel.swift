@@ -9,22 +9,32 @@ import CloudKit
 import Foundation
 import Observation
 
+/// The task progress of one resident during the week.
 struct ResidentWeeklyProgress: Identifiable {
+    /// The resident.
     let resident: ResidentProfile
+    /// The tasks the resident created that week, and how many were completed.
     let progress: TaskProgress
 
+    /// The record ID of the resident.
     var id: CKRecord.ID {
         resident.id
     }
 }
 
+/// Loads the weekly report of the household for the management screen.
 @MainActor
 @Observable
 final class ManagementReportViewModel {
+    /// A day within the week being reported.
     private(set) var selectedDay: Date
+    /// The report of the selected week, or `nil` before it loads.
     private(set) var report: HouseholdWeeklyReport?
+    /// The residents to include in ``residentProgress``.
     private(set) var residents: [ResidentProfile] = []
+    /// Whether the report is loading.
     private(set) var isLoading = false
+    /// The error of the last load, if it failed.
     private(set) var loadError: (any Error)?
 
     private let repository: any TaskRepositoryProtocol
@@ -32,6 +42,13 @@ final class ManagementReportViewModel {
     private let timeZone: TimeZone
     private var latestLoadID: UUID?
 
+    /// Creates a view model for a household.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that reads tasks.
+    ///   - currentAccountID: The current iCloud account.
+    ///   - timeZone: The household time zone.
+    ///   - selectedDay: A day within the week to report first.
     init(
         repository: any TaskRepositoryProtocol,
         currentAccountID: CKRecord.ID,
@@ -44,10 +61,12 @@ final class ManagementReportViewModel {
         self.selectedDay = selectedDay
     }
 
+    /// The progress of each day of the week.
     var dailyProgress: [DailyTaskProgress] {
         report?.days ?? []
     }
 
+    /// The progress of each resident. A resident without tasks has zero progress.
     var residentProgress: [ResidentWeeklyProgress] {
         guard let report else { return [] }
 
@@ -60,14 +79,20 @@ final class ManagementReportViewModel {
         }
     }
 
+    /// The number of records that failed to load in the report.
     var failureCount: Int {
         report?.failureCount ?? 0
     }
 
+    /// Replaces the residents listed in ``residentProgress``.
     func updateResidents(_ residents: [ResidentProfile]) {
         self.residents = residents
     }
 
+    /// Loads the report of the week that contains a day.
+    ///
+    /// The current report is cleared first when the week changes. When loads
+    /// overlap, only the latest one updates the state.
     func loadWeek(containing day: Date) async {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = timeZone
@@ -103,6 +128,7 @@ final class ManagementReportViewModel {
         }
     }
 
+    /// Loads the report of the selected week again.
     func reload() async {
         await loadWeek(containing: selectedDay)
     }

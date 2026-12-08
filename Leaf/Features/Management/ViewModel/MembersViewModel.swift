@@ -18,9 +18,13 @@ import Observation
 @Observable
 final class MembersViewModel {
 
+    /// The household members: the current user first, then the others by name.
     private(set) var members: [ResidentProfile] = []
+    /// Whether the members are loading.
     private(set) var isLoading = false
+    /// The error of the last load, if it failed.
     private(set) var loadError: (any Error)?
+    /// The error of the last removal, if it failed.
     private(set) var removalError: (any Error)?
 
     /// Whether the removal mode is on (the red markers are visible).
@@ -32,6 +36,7 @@ final class MembersViewModel {
     /// The member the confirmation alert is asking about.
     private(set) var memberPendingRemoval: ResidentProfile?
 
+    /// The current user's resident profile.
     let currentResident: ResidentProfile
 
     /// Whether the current user is the administrator of a household they own.
@@ -45,6 +50,12 @@ final class MembersViewModel {
     private var latestLoadID: UUID?
 
     @MainActor
+    /// Creates the view model for a management session.
+    ///
+    /// - Parameters:
+    ///   - session: The loaded household session.
+    ///   - residents: The resident repository. Defaults to ``CloudKitResidentRepository``.
+    ///   - households: The household repository. Defaults to ``CloudKitHouseholdRepository``.
     init(
         session: ManagementSession,
         residents: (any ResidentRepositoryProtocol)? = nil,
@@ -68,6 +79,7 @@ final class MembersViewModel {
         isCurrent(member) ? "Você" : member.name
     }
 
+    /// Whether `member` is the current user.
     func isCurrent(_ member: ResidentProfile) -> Bool {
         member.id == currentResident.id
     }
@@ -77,6 +89,10 @@ final class MembersViewModel {
         canManageMembers && member.id != household.adminResidentID
     }
 
+    /// Loads every member of the household.
+    ///
+    /// The current user is always in the list, even when the query has not caught
+    /// up with a recent save yet.
     func load() async {
         let loadID = UUID()
         latestLoadID = loadID
@@ -118,6 +134,7 @@ final class MembersViewModel {
         isRemovalModeActive = true
     }
 
+    /// Turns the removal markers off.
     func finishRemovalMode() {
         isRemovalModeActive = false
         memberPendingRemoval = nil
@@ -130,6 +147,7 @@ final class MembersViewModel {
         memberPendingRemoval = member
     }
 
+    /// Closes the removal confirmation without removing anyone.
     func cancelRemoval() {
         memberPendingRemoval = nil
     }
@@ -159,6 +177,7 @@ final class MembersViewModel {
         removingMemberID = nil
     }
 
+    /// Clears ``removalError`` after it was shown.
     func clearRemovalError() {
         removalError = nil
     }

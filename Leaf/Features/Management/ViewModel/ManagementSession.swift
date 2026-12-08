@@ -10,8 +10,11 @@ import Foundation
 
 /// What the management screen needs once the household is fully set up.
 struct ManagementSession {
+    /// The database and zone of the household.
     let context: HouseholdContext
+    /// The household record.
     let household: HouseholdInfo
+    /// The current user's resident profile.
     let currentResident: ResidentProfile
     /// The iCloud account of the current user, in the form the task view models expect.
     let currentAccountID: CKRecord.ID
@@ -21,11 +24,14 @@ struct ManagementSession {
 
 /// Where loading the management session stands.
 enum ManagementSessionState {
+    /// The session is loading.
     case loading
+    /// The session is ready to be shown.
     case ready(ManagementSession)
     /// The household or the profile is not finished. Nothing is lost; setup
     /// can be resumed once the missing data exists.
     case incomplete(HouseholdSetupStatus)
+    /// Loading failed. The screen can retry.
     case failed(any Error)
 }
 
