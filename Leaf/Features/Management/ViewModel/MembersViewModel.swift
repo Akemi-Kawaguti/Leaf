@@ -31,6 +31,8 @@ final class MembersViewModel {
 
     /// The member the confirmation alert is asking about.
     private(set) var memberPendingRemoval: ResidentProfile?
+    
+    private(set) var isDeletingHousehold = false
 
     let currentResident: ResidentProfile
 
@@ -179,5 +181,18 @@ final class MembersViewModel {
 
             return lhs.id.recordName < rhs.id.recordName
         }
+    }
+    
+    func deleteHousehold() async throws {
+        guard canManageMembers else {
+            throw HouseholdRepositoryError.notHouseholdAdmin
+        }
+
+        guard !isDeletingHousehold else { throw CancellationError() }
+
+        isDeletingHousehold = true
+        defer { isDeletingHousehold = false }
+
+        try await households.deleteHousehold(household, in: context)
     }
 }

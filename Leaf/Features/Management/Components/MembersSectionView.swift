@@ -11,6 +11,9 @@ import SwiftUI
 struct MembersSectionView: View {
     let viewModel: MembersViewModel
     let onAddMembers: () -> Void
+    
+    @State private var showsDeleteConfirmation = false
+    @State private var deleteError: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -36,6 +39,43 @@ struct MembersSectionView: View {
                 .padding(.vertical, 4)
             }
             .scrollIndicators(.hidden)
+        }
+        .disabled(viewModel.isDeletingHousehold)
+        .confirmationDialog(
+            "Excluir esta casa?",
+            isPresented: $showsDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Excluir casa para todos", role: .destructive) {
+                Task {
+                    do {
+                        try await viewModel.deleteHousehold()
+                        NotificationCenter.default.post(
+                            name: .householdWasDeleted,
+                            object: nil
+                        )
+                    } catch is CancellationError {
+                        return
+                    } catch {
+                        deleteError = error.localizedDescription
+                    }
+                }
+            }
+
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Todos os moradores perderão o acesso. As tarefas, o histórico e os perfis desta casa serão apagados permanentemente.")
+        }
+        .alert(
+            "Não foi possível excluir a casa",
+            isPresented: Binding(
+                get: { deleteError != nil },
+                set: { if !$0 { deleteError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
         }
     }
 
@@ -63,6 +103,12 @@ struct MembersSectionView: View {
 
             Button("Remover membros", systemImage: "trash", role: .destructive) {
                 viewModel.startRemovalMode()
+            }
+            
+            Divider()
+
+            Button("Excluir casa", systemImage: "house.slash", role: .destructive) {
+                showsDeleteConfirmation = true
             }
         } label: {
             Image(systemName: "ellipsis.circle")

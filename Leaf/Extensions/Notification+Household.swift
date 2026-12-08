@@ -15,4 +15,6 @@ extension Notification.Name {
     /// remote notification, and ``SceneDelegate`` posts it after accepting a
     /// household invitation. Screens that show household data observe it to reload.
     static let householdDatabaseDidChange = Notification.Name("householdDatabaseDidChange")
+    
+    static let householdWasDeleted = Notification.Name("householdWasDeleted")
 }

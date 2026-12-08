@@ -66,6 +66,11 @@ struct AppRootView: View {
             guard let invitation = inbox.pending else { return }
             await accept(invitation)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .householdWasDeleted)) { _ in
+            selectedTab = .home
+            showsMain = false
+            flowID = UUID()
+        }
     }
     
     @MainActor

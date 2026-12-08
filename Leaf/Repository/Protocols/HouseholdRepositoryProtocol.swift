@@ -84,5 +84,8 @@ protocol HouseholdRepositoryProtocol: Sendable {
         from household: HouseholdInfo,
         in context: HouseholdContext
     ) async throws
+    
+    /// Permanently deletes the household zone and all records it contains.
+    func deleteHousehold(_ household: HouseholdInfo, in context: HouseholdContext) async throws
 
 }

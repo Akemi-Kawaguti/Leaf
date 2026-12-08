@@ -152,6 +152,36 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             }
         }
     }
+    
+    func deleteHousehold(
+        _ household: HouseholdInfo,
+        in context: HouseholdContext
+    ) async throws {
+        try CloudKitSupport.validateZoneMatch(recordID: household.id, context: context)
+        try Self.validateZoneOwnership(context: context)
+
+        guard context.database.databaseScope == .private,
+              context.zoneID.zoneName == "Household" else {
+            throw HouseholdRepositoryError.notHouseholdAdmin
+        }
+
+        guard let savedHousehold = try await fetchHousehold(in: context),
+              savedHousehold.id == household.id else {
+            throw HouseholdRepositoryError.recordNotFound(household.id)
+        }
+
+        let currentResidentID = try await residentRepository.currentResidentRecordID(
+            in: context
+        )
+
+        guard currentResidentID == savedHousehold.adminResidentID else {
+            throw HouseholdRepositoryError.notHouseholdAdmin
+        }
+
+        try await CloudKitSupport.performCloudKitOperation {
+            _ = try await context.database.deleteRecordZone(withID: context.zoneID)
+        }
+    }
 
     // MARK: - Private Helpers
     
