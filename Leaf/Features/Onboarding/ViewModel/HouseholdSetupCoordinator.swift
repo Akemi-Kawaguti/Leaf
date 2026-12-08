@@ -10,7 +10,9 @@ import CloudKit
 
 /// Whether the current account owns the household or joined one through a share.
 enum HouseholdRole: Equatable, Sendable {
+    /// The account owns the household zone, in its private database.
     case owner
+    /// The account joined the household through a share, in its shared database.
     case participant
 }
 
@@ -24,9 +26,13 @@ enum SetupInput: Hashable, Sendable {
 
 /// Everything that exists once setup is finished.
 struct HouseholdSetupResult: Equatable, Sendable {
+    /// Whether the account owns the household or joined it.
     let role: HouseholdRole
+    /// The database and zone of the household.
     let context: HouseholdContext
+    /// The household record.
     let household: HouseholdInfo
+    /// The current account's resident profile.
     let resident: ResidentProfile
 }
 
@@ -75,6 +81,10 @@ actor HouseholdSetupCoordinator {
     private let residents: any ResidentRepositoryProtocol
     private let draftStore: any OnboardingDraftStoring
 
+    /// Creates a coordinator with the given dependencies.
+    ///
+    /// Use ``live(container:draftStore:)`` or ``shared`` in the app. Tests can
+    /// inject their own implementations.
     init(
         contextResolver: any HouseholdContextResolving,
         households: any HouseholdRepositoryProtocol,
@@ -149,6 +159,9 @@ actor HouseholdSetupCoordinator {
 
     // MARK: - Owner
 
+    /// Creates the household record and the owner's resident when they are missing.
+    ///
+    /// The household is created first, so it can name the owner's resident as its administrator.
     private func resumeAsOwner(
         in context: HouseholdContext,
         draft: OnboardingDraft?
@@ -211,6 +224,7 @@ actor HouseholdSetupCoordinator {
 
     // MARK: - Participant
 
+    /// Creates the participant's resident once the owner has created the household record.
     private func resumeAsParticipant(
         in context: HouseholdContext,
         draft: OnboardingDraft?
@@ -244,6 +258,7 @@ actor HouseholdSetupCoordinator {
 
     // MARK: - Helpers
 
+    /// Returns the trimmed value, or `nil` if it is `nil` or blank.
     private static func cleaned(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {

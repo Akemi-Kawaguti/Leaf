@@ -26,10 +26,12 @@ protocol HouseholdContextResolving: Sendable {
 /// `Docs/HouseholdIntegration.md`.
 struct CloudKitHouseholdContextResolver: HouseholdContextResolving {
 
+    /// The name of the household zone.
     static let zoneName = "Household"
 
     private let container: CKContainer
 
+    /// Creates a resolver for the given CloudKit container.
     init(container: CKContainer = .default()) {
         self.container = container
     }
@@ -50,6 +52,7 @@ struct CloudKitHouseholdContextResolver: HouseholdContextResolving {
         }
     }
 
+    /// Returns the ID of the household zone in a database, or `nil` if it has none.
     private static func householdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
         let zones = try await database.allRecordZones()
         return zones.first { $0.zoneID.zoneName == zoneName }?.zoneID
