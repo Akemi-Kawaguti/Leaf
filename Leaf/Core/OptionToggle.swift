@@ -7,8 +7,11 @@
 
 import SwiftUI
 
+/// A row with a label and a switch. Tapping anywhere on the row toggles the value.
 struct OptionToggle: View {
+    /// The label shown on the leading side.
     var text: String
+    /// The value controlled by the switch.
     @Binding var isOn: Bool
 
     var body: some View {

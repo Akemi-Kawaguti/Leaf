@@ -11,7 +11,7 @@ import CloudKit
 
 /// Handles household invitations delivered when a scene connects or while an existing scene is available.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
-    
+    /// The repository used to accept household invitations.
     private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
     
     /// Starts processing a household invitation included in the scene's connection options.
