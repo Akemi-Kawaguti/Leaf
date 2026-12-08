@@ -8,9 +8,12 @@
 
 import SwiftUI
 
+/// A shape that morphs from a triangle with rounded corners into a circle.
 @Animatable
 struct TriangleToCircle: Shape {
+    /// The morph progress, from `0` (triangle) to `1` (circle). Values outside that range are clamped.
     var progress: CGFloat
+    /// The corner radius of the triangle when `progress` is `0`.
     @AnimatableIgnored var cornerRadius: CGFloat = 30
 
     nonisolated func path(in rect: CGRect) -> Path {
@@ -19,7 +22,7 @@ struct TriangleToCircle: Shape {
         let initialRadius = min(cornerRadius, shortestSide / 4)
         let currentRadius = initialRadius + (shortestSide / 2 - initialRadius) * p
 
-        // Centros dos 3 cantos no triângulo inicial (ordem horária na tela)
+        // Centers of the 3 corners of the initial triangle (clockwise on screen).
         let baseCenters = [
             CGPoint(x: rect.minX + initialRadius, y: rect.minY + initialRadius),
             CGPoint(x: rect.maxX - initialRadius, y: rect.minY + initialRadius),
@@ -27,7 +30,7 @@ struct TriangleToCircle: Shape {
         ]
         let middle = CGPoint(x: rect.midX, y: rect.midY)
 
-        // Os centros caminham até o meio; em p = 1 viram um único ponto -> círculo
+        // The centers move toward the middle. At p = 1 they meet at one point, which draws a circle.
         let centers = baseCenters.map { c in
             CGPoint(
                 x: middle.x + (c.x - middle.x) * (1 - p),
@@ -44,7 +47,7 @@ struct TriangleToCircle: Shape {
             let current = baseCenters[index]
             let next = baseCenters[(index + 1) % 3]
 
-            // Ângulo da normal externa da aresta que chega e da que sai
+            // Angles of the outward normals of the incoming and outgoing edges.
             let startAngle = atan2(current.y - previous.y, current.x - previous.x) - .pi / 2
             var endAngle = atan2(next.y - current.y, next.x - current.x) - .pi / 2
             while endAngle < startAngle { endAngle += 2 * .pi }

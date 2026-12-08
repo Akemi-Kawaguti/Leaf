@@ -25,6 +25,12 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
     /// so that a later retry does not depend on where the phone is then.
     var timeZoneIdentifier: String
 
+    /// Creates a draft.
+    ///
+    /// - Parameters:
+    ///   - resident: The profile fields typed so far.
+    ///   - householdName: The household name, if the user is the owner.
+    ///   - timeZoneIdentifier: The household time zone. Defaults to the device time zone.
     init(
         resident: ResidentDraft = ResidentDraft(name: nil, color: nil, avatar: nil),
         householdName: String? = nil,
@@ -35,7 +41,10 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
         self.timeZoneIdentifier = timeZoneIdentifier
     }
 
-    /// Nome do utilizador formatado para o rascunho do residente.
+    /// The profile name, as typed by the user.
+    ///
+    /// Reading returns an empty string when there is no name. Setting trims
+    /// the value, and stores `nil` in the resident draft when it is blank.
     var profileName: String {
         get { resident.name ?? "" }
         set {
@@ -44,7 +53,9 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
         }
     }
 
-    /// Avatar (`Face`) selecionado no fluxo de criação de perfil.
+    /// The avatar chosen on the profile screen.
+    ///
+    /// Reading returns ``Face/avatar1`` when no valid avatar is stored.
     var profileFace: Face {
         get {
             guard let avatar = resident.avatar, let face = Face(rawValue: avatar) else {
@@ -90,7 +101,9 @@ protocol OnboardingDraftStoring: Sendable {
 /// Holds a name, a color key and an avatar key, so nothing sensitive is kept.
 struct UserDefaultsOnboardingDraftStore: OnboardingDraftStoring {
 
+    /// The defaults suite, or `nil` for the standard defaults.
     private let suiteName: String?
+    /// The key under which the draft is stored.
     private let key: String
 
     /// - Parameters:
@@ -102,6 +115,7 @@ struct UserDefaultsOnboardingDraftStore: OnboardingDraftStoring {
         self.key = key
     }
 
+    /// The defaults that store the draft.
     private var defaults: UserDefaults {
         suiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
     }

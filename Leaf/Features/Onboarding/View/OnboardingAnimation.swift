@@ -7,10 +7,13 @@
 
 import SwiftUI
 
+/// The second onboarding screen, which presents task creation with a looping animation.
 struct OnboardingAnimation: View {
     
-    let onContinue: () -> Void
+    /// Called when the user taps the button to continue to profile creation.
+    let onCreateProfile: () -> Void
     
+    /// Toggled to replay the animation, every 7.2 seconds while the screen is visible.
     @State private var trigger = false
     
     var body: some View {
@@ -40,14 +43,14 @@ struct OnboardingAnimation: View {
                 
                 Spacer()
                 
-                Text("Atribua \(Text("responsáveis").foregroundStyle(.accent).bold()) e\n organize as demandas")
+                Text("Atribua \(Text("responsáveis").foregroundStyle(.accent).bold()) e\ne organize as demandas")
                     .font(AppFont.title2)
                     .multilineTextAlignment(.center)
                 
                 Spacer()
                 
                 ComponentButton(textButton: "Continuar") {
-                    onContinue()
+                    onCreateProfile()
                 }
             }
             .padding()
@@ -64,5 +67,5 @@ struct OnboardingAnimation: View {
     }
 }
 #Preview {
-    OnboardingAnimation(onContinue: {})
+    OnboardingAnimation(onCreateProfile: {})
 }
