@@ -403,12 +403,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         }
     }
     
-    func listCompletions(for day: Date, timeZone: TimeZone) async throws -> (completions: [CKRecord], failureCount: Int) {
-        let household = try await resolveHousehold()
-        
-        return try await listCompletions(for: day, timeZone: timeZone, in: household)
-    }
-    
+    /// Lists completion records whose occurrence date falls on the requested day.
+    ///
+    /// - Parameters:
+    ///   - day: A date within the occurrence day to query.
+    ///   - timeZone: The time zone used to determine the day's boundaries.
+    /// - Returns: The completion records retrieved successfully and the number
+    ///   of individual records that failed to load.
+    /// - Throws: `CloudKitError.invalidDayInterval` if the day interval cannot be determined,
+    ///   `CloudKitError.cannotFindHousehold` if the household cannot be retrieved, or the query fails.
     private func listCompletions(
         for day: Date,
         timeZone: TimeZone,
@@ -441,60 +444,6 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (completions: result.records, failureCount: result.failureCount)
     }
     
-    /// Fetches household completions by the time they were actually recorded.
-    ///
-    /// The query includes `completedAt` values from the start of the interval
-    /// up to, but excluding, its end. It requests only the system fields needed
-    /// to attribute each completion to its creator.
-    ///
-    /// - Returns: The matching records that loaded and the individual failure count.
-    /// - Throws: An error if the household cannot be resolved or the query fails.
-    private func fetchCompletions(completedDuring interval: DateInterval) async throws -> (records: [CKRecord], failureCount: Int) {
-        let household = try await resolveHousehold()
-        
-        let predicate = NSPredicate(
-            format: "completedAt >= %@ AND completedAt < %@",
-            interval.start as NSDate,
-            interval.end as NSDate
-        )
-        
-        let query = CKQuery(recordType: "Completion", predicate: predicate)
-        
-        return try await fetchRecords(matching: query, in: household.zoneID, database: household.database, desiredKeys: [])
-    }
-    
-    func completionCounts(during interval: DateInterval) async throws -> (counts: [CKRecord.ID: Int], failureCount: Int) {
-        let result = try await fetchCompletions(completedDuring: interval)
-        var counts: [CKRecord.ID: Int] = [:]
-        var failureCount = result.failureCount
-        var currentUserID: CKRecord.ID?
-        
-        for completion in result.records {
-            guard let creatorID = completion.creatorUserRecordID else {
-                failureCount += 1
-                continue
-            }
-            
-            let authorID: CKRecord.ID
-            
-            if creatorID.recordName == CKCurrentUserDefaultName {
-                if let cachedID = currentUserID {
-                    authorID = cachedID
-                } else {
-                    let fetchedID = try await CKContainer.default().userRecordID()
-                    currentUserID = fetchedID
-                    authorID = fetchedID
-                }
-            } else {
-                authorID = creatorID
-            }
-            
-            counts[authorID, default: 0] += 1
-        }
-        
-        return (counts: counts, failureCount: failureCount)
-    }
-    
     /// Reads the task identifier from a completion's `chore` reference.
     ///
     /// - Throws: `CloudKitError.missingChoreReference` if the field is absent
@@ -507,11 +456,15 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return reference.recordID
     }
     
-    func completedTaskIDs(for day: Date, timeZone: TimeZone) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int) {
-        let household = try await resolveHousehold()
-        return try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
-    }
-    
+    /// Collects the distinct task identifiers referenced by a day's completions.
+    ///
+    /// - Parameters:
+    ///   - day: A date within the occurrence day to query.
+    ///   - timeZone: The time zone used to determine the day's boundaries.
+    /// - Returns: The referenced task identifiers and a failure count that
+    ///   includes unreadable completions and missing task references.
+    /// - Throws: `CloudKitError.invalidDayInterval` if the day interval cannot be determined,
+    ///   `CloudKitError.missingChoreReference` if the completed chore reference cannot be found, or the query fails.
     private func completedTaskIDs(
         for day: Date,
         timeZone: TimeZone,

@@ -112,40 +112,6 @@ protocol TaskRepositoryProtocol {
     ///   `CloudKitError.cannotFindHousehold` if the household cannot be retrieved, or a CloudKit request fails.
     func completeTask(id: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) async throws -> CKRecord
     
-    /// Lists completion records whose occurrence date falls on the requested day.
-    ///
-    /// - Parameters:
-    ///   - day: A date within the occurrence day to query.
-    ///   - timeZone: The time zone used to determine the day's boundaries.
-    /// - Returns: The completion records retrieved successfully and the number
-    ///   of individual records that failed to load.
-    /// - Throws: `CloudKitError.invalidDayInterval` if the day interval cannot be determined,
-    ///   `CloudKitError.cannotFindHousehold` if the household cannot be retrieved, or the query fails.
-    func listCompletions(for day: Date, timeZone: TimeZone) async throws -> (completions: [CKRecord], failureCount: Int)
-    
-    /// Collects the distinct task identifiers referenced by a day's completions.
-    ///
-    /// - Parameters:
-    ///   - day: A date within the occurrence day to query.
-    ///   - timeZone: The time zone used to determine the day's boundaries.
-    /// - Returns: The referenced task identifiers and a failure count that
-    ///   includes unreadable completions and missing task references.
-    /// - Throws: `CloudKitError.invalidDayInterval` if the day interval cannot be determined,
-    ///   `CloudKitError.missingChoreReference` if the completed chore reference cannot be found, or the query fails.
-    func completedTaskIDs(for day: Date, timeZone: TimeZone) async throws -> (taskIDs: Set<CKRecord.ID>, failureCount: Int)
-    
-    /// Counts completions by resident using the time each completion was recorded.
-    ///
-    /// The interval includes its start and excludes its end. Counts use
-    /// `completedAt`, so a task completed today for an earlier occurrence
-    /// contributes to today's total.
-    ///
-    /// - Parameter interval: The reporting interval for the collaboration chart.
-    /// - Returns: Counts keyed by the completion creator's user record ID,
-    ///   plus the number of records that could not be read or attributed.
-    /// - Throws: `CloudKitError.cannotFindHousehold` if the household cannot be retrieved, or a CloudKit request fails.
-    func completionCounts(during interval: DateInterval) async throws -> (counts: [CKRecord.ID: Int], failureCount: Int)
-    
     /// Updates a household task created by the current user.
     ///
     /// The draft supplies all editable fields. Passing `nil` as its scheduled
