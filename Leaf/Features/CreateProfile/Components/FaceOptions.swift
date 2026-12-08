@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct FaceOptions: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var selectedFace: Face
     @State private var currentPage: Int? = 0
 
@@ -21,7 +22,7 @@ struct FaceOptions: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 8) {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(pages.indices, id: \.self) { index in
@@ -39,6 +40,7 @@ struct FaceOptions: View {
             .scrollPosition(id: $currentPage)
             .scrollTargetBehavior(.paging)
             .scrollIndicators(.hidden)
+            .fixedSize(horizontal: false, vertical: true)
 
             if pages.count > 1 {
                 pageDots
@@ -64,8 +66,13 @@ struct FaceOptions: View {
         HStack(spacing: 6) {
             ForEach(pages.indices, id: \.self) { index in
                 Circle()
-                    .fill(index == (currentPage ?? 0) ? Color.accentColor : Color.gray.opacity(0.3))
+                    .fill(
+                        index == (currentPage ?? 0)
+                            ? Color("chartsPrimary")
+                            : (colorScheme == .dark ? Color.gray.opacity(0.35) : Color.gray.opacity(0.15))
+                    )
                     .frame(width: 8, height: 8)
+                    .animation(.easeInOut(duration: 0.2), value: currentPage)
             }
         }
     }
