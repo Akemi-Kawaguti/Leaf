@@ -3,6 +3,23 @@ import Combine
 import SwiftUI
 
 struct TaskView: View {
+    var body: some View {
+        HouseholdTasksScreen(mode: .tasks)
+    }
+}
+
+enum HouseholdTasksMode {
+    case home
+    case tasks
+}
+
+struct HouseholdTasksScreen: View {
+    let mode: HouseholdTasksMode
+
+    init(mode: HouseholdTasksMode) {
+        self.mode = mode
+    }
+    
     private let repository = CloudKitTaskRepository()
     private let householdRepository = CloudKitHouseholdRepository()
 
@@ -13,7 +30,7 @@ struct TaskView: View {
     var body: some View {
         Group {
             if let session {
-                TaskListContent(session: session, repository: repository)
+                TaskListContent(session: session, repository: repository, mode: mode)
             } else if let setupError {
                 ContentUnavailableView {
                     Label("Tarefas indisponíveis", systemImage: "exclamationmark.circle")
@@ -82,6 +99,7 @@ private struct TaskListSession {
 private struct TaskListContent: View {
     let session: TaskListSession
     let repository: any TaskRepositoryProtocol
+    let mode: HouseholdTasksMode
 
     @State private var model: TaskViewModel
     @State private var residents: [ResidentProfile] = []
@@ -91,12 +109,15 @@ private struct TaskListContent: View {
     @State private var showAddTask = false
     @State private var showEditTask = false
     @State private var refreshID = UUID()
+    @State private var homeDay = Date.now
 
     private let residentRepository = CloudKitResidentRepository()
 
-    init(session: TaskListSession, repository: any TaskRepositoryProtocol) {
+    init(session: TaskListSession, repository: any TaskRepositoryProtocol, mode: HouseholdTasksMode) {
         self.session = session
         self.repository = repository
+        self.mode = mode
+
         _model = State(initialValue: TaskViewModel(
             repository: repository,
             currentAccountID: session.accountID,
@@ -105,6 +126,17 @@ private struct TaskListContent: View {
     }
 
     private var records: [CKRecord] {
+        if mode == .home {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = session.timeZone
+
+            guard calendar.isDate(homeDay, inSameDayAs: model.selectedDay) else {
+                return []
+            }
+
+            return model.pendingTasks
+        }
+
         switch selectedSection {
         case .toDo:
             return model.visiblePendingTasks
@@ -112,16 +144,51 @@ private struct TaskListContent: View {
             return model.visibleCompletedTasks
         }
     }
+    
+    private var homeSectionTitle: String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = session.timeZone
+
+        return calendar.isDateInToday(homeDay)
+            ? "Tarefas de hoje"
+            : "Tarefas do dia"
+    }
+    
+    private struct TaskLoadID: Hashable {
+        let day: Date?
+        let revision: UUID
+    }
+
+    private var taskLoadID: TaskLoadID {
+        TaskLoadID(
+            day: mode == .home ? homeDay : nil,
+            revision: refreshID
+        )
+    }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                if !residents.isEmpty {
-                    residentFilter
-                }
+                if mode == .home {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HomeWeekPicker(
+                            selectedDay: homeDay,
+                            timeZone: session.timeZone,
+                            onSelect: { homeDay = $0 }
+                        )
 
-                SegmentedControl(selection: $selectedSection)
+                        Text(homeSectionTitle)
+                            .font(.title2.bold())
+                    }
                     .padding(.horizontal, 16)
+                } else {
+                    if !residents.isEmpty {
+                        residentFilter
+                    }
+
+                    SegmentedControl(selection: $selectedSection)
+                        .padding(.horizontal, 16)
+                }
 
                 if let error = model.loadError {
                     Text("Falha ao atualizar as tarefas: \(error.localizedDescription)")
@@ -153,21 +220,38 @@ private struct TaskListContent: View {
                 }
 
                 ScrollView(showsIndicators: false) {
-                    TaskGrid(
-                        tasks: records.map(makeCard),
-                        onTaskTap: { selectedCard = $0 }
-                    )
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 8)
+                    if mode == .home {
+                        LazyVStack(spacing: 12) {
+                            ForEach(records.map(makeCard)) { card in
+                                Button {
+                                    selectedCard = card
+                                } label: {
+                                    HomeTaskCard(task: card)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                    } else {
+                        TaskGrid(
+                            tasks: records.map(makeCard),
+                            onTaskTap: { selectedCard = $0 }
+                        )
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 8)
+                    }
                 }
             }
-            .navigationTitle("Tarefas")
+            .navigationTitle(mode == .home ? "Leaf" : "Tarefas")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                AppToolbar(
-                    onNotificacoes: {},
-                    onAdicionar: { showAddTask = true }
-                )
+                if mode == .tasks {
+                    AppToolbar(
+                        onNotificacoes: {},
+                        onAdicionar: { showAddTask = true }
+                    )
+                }
             }
             .sheet(isPresented: $showAddTask) {
                 SheetAddTask(repository: repository) {
@@ -196,9 +280,11 @@ private struct TaskListContent: View {
         ) { _ in
             refreshID = UUID()
         }
+        .task(id: taskLoadID) {
+            let day = mode == .home ? homeDay : Date.now
+            await model.selectDay(day)
+        }
         .task(id: refreshID) {
-            await model.selectDay(.now)
-            guard !Task.isCancelled else { return }
             await loadResidents()
         }
     }
@@ -239,7 +325,9 @@ private struct TaskListContent: View {
                 Task {
                     if await model.complete(task) {
                         selectedCard = nil
-                        selectedSection = .completed
+                        if mode == .tasks {
+                            selectedSection = .completed
+                        }
                     }
                 }
             }
