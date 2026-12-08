@@ -10,7 +10,7 @@ import CoreData
 
 struct WelcomeView: View {
     
-    let onCreateProfile: () -> Void
+    let onOnboarding2: () -> Void
     
     var body: some View {
         
@@ -34,7 +34,7 @@ struct WelcomeView: View {
             Spacer()
             
             ComponentButton(textButton: "O que o app faz?") {
-                onCreateProfile()
+                onOnboarding2()
             }
         }
         .padding()
@@ -42,5 +42,5 @@ struct WelcomeView: View {
 }
 
 #Preview {
-    WelcomeView(onCreateProfile: {})
+    WelcomeView(onOnboarding2: {})
 }
