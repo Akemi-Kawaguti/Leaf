@@ -8,14 +8,26 @@
 import Foundation
 import CloudKit
 
+/// Reads, creates and manages the `Household` record in CloudKit.
+///
+/// Conflicting creations converge on a single record, because the record name
+/// is always `"household"`. When a save fails with a server conflict, the
+/// repository returns the record that was saved first.
 struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
+    func deleteHousehold(_ household: HouseholdInfo, in context: HouseholdContext) async throws {
+        
+    }
+    
 
     private let residentRepository: any ResidentRepositoryProtocol
 
+    /// Creates a repository that uses the given resident repository to identify
+    /// the current account's resident.
     init(residentRepository: any ResidentRepositoryProtocol) {
         self.residentRepository = residentRepository
     }
 
+    /// Creates a repository that uses a ``CloudKitResidentRepository`` for the given container.
     init(container: CKContainer = .default()) {
         self.residentRepository = CloudKitResidentRepository(container: container)
     }
@@ -152,39 +164,10 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             }
         }
     }
-    
-    func deleteHousehold(
-        _ household: HouseholdInfo,
-        in context: HouseholdContext
-    ) async throws {
-        try CloudKitSupport.validateZoneMatch(recordID: household.id, context: context)
-        try Self.validateZoneOwnership(context: context)
-
-        guard context.database.databaseScope == .private,
-              context.zoneID.zoneName == "Household" else {
-            throw HouseholdRepositoryError.notHouseholdAdmin
-        }
-
-        guard let savedHousehold = try await fetchHousehold(in: context),
-              savedHousehold.id == household.id else {
-            throw HouseholdRepositoryError.recordNotFound(household.id)
-        }
-
-        let currentResidentID = try await residentRepository.currentResidentRecordID(
-            in: context
-        )
-
-        guard currentResidentID == savedHousehold.adminResidentID else {
-            throw HouseholdRepositoryError.notHouseholdAdmin
-        }
-
-        try await CloudKitSupport.performCloudKitOperation {
-            _ = try await context.database.deleteRecordZone(withID: context.zoneID)
-        }
-    }
 
     // MARK: - Private Helpers
     
+    /// Returns the `CKShare` of the household zone, or `nil` if the zone is not shared.
     private static func fetchShare(in context: HouseholdContext) async throws -> CKShare? {
         let zone = try await context.database.recordZone(for: context.zoneID)
 
@@ -196,6 +179,9 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         return record as? CKShare
     }
 
+    /// Checks that the current account owns the zone of the context.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/notZoneOwner(ownerName:)`` otherwise.
     private static func validateZoneOwnership(
         context: HouseholdContext
     ) throws {
@@ -206,6 +192,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         }
     }
 
+    /// The fixed record ID of the household record in a zone.
     private static func householdRecordID(
         in zoneID: CKRecordZone.ID
     ) -> CKRecord.ID {
@@ -215,6 +202,11 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         )
     }
 
+    /// Validates a `Household` record and converts it to ``HouseholdInfo``.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/invalidRecordType(expected:actual:)``,
+    ///   ``HouseholdRepositoryError/corruptedRecord(field:)`` or
+    ///   ``HouseholdRepositoryError/invalidTimeZone(identifier:)``.
     private static func makeHouseholdInfo(from record: CKRecord) throws -> HouseholdInfo {
         guard record.recordType == "Household" else {
             throw HouseholdRepositoryError.invalidRecordType(

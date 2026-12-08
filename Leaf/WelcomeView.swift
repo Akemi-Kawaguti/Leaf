@@ -8,8 +8,13 @@
 import SwiftUI
 import CoreData
 
+/// The first onboarding screen, which welcomes the user to Leaf.
+///
+/// Shows the app mascot and slogan, and a button that moves to the next
+/// onboarding step.
 struct WelcomeView: View {
     
+    /// Called when the user taps the button to continue to the next onboarding step.
     let onOnboarding2: () -> Void
     
     var body: some View {

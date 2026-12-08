@@ -16,8 +16,10 @@ struct ResidentContribution: Identifiable, Equatable, Sendable {
     /// account has none in the period.
     let completionCount: Int
 
+    /// The record ID of the resident profile.
     var id: CKRecord.ID { resident.id }
 
+    /// Creates a contribution for a resident.
     init(resident: ResidentProfile, completionCount: Int) {
         self.resident = resident
         self.completionCount = completionCount
@@ -42,6 +44,7 @@ struct CollaborationSummary: Equatable, Sendable {
         unmatchedCounts.values.reduce(0, +)
     }
 
+    /// Creates a summary from linked contributions and unmatched counts.
     init(contributions: [ResidentContribution], unmatchedCounts: [String: Int]) {
         self.contributions = contributions
         self.unmatchedCounts = unmatchedCounts

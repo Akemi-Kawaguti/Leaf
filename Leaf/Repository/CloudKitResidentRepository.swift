@@ -9,6 +9,10 @@ import Foundation
 import CloudKit
 import os
 
+/// Reads and writes `Resident` records in CloudKit.
+///
+/// Invalid records are skipped and logged with `os.Logger` instead of making
+/// a whole list fail.
 struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     private static let logger = Logger(
@@ -18,6 +22,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     private let container: CKContainer
 
+    /// Creates a repository that uses the given CloudKit container.
     init(container: CKContainer = .default()) {
         self.container = container
     }
@@ -213,6 +218,11 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     // MARK: - Private Helpers
 
+    /// Checks that a draft has every field required to create a profile.
+    ///
+    /// - Returns: The trimmed name, color and avatar.
+    /// - Throws: ``HouseholdRepositoryError/missingRequiredName`` or
+    ///   ``HouseholdRepositoryError/missingRequiredProfileFields``.
     private static func validateDraftForCreation(
         _ draft: ResidentDraft
     ) throws -> (name: String, color: String, avatar: String) {
@@ -234,6 +244,11 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         )
     }
 
+    /// Copies the non-`nil` fields of a draft into a record, trimmed.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/missingRequiredName`` or
+    ///   ``HouseholdRepositoryError/missingRequiredProfileFields`` if a supplied
+    ///   field is blank.
     private static func applyDraft(
         _ draft: ResidentDraft,
         to record: CKRecord
@@ -263,9 +278,11 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         }
     }
 
-    // Resident recordName is "resident-" + userRecordID().recordName.
-    // Deterministic across devices and retries so concurrent creations converge on one record.
-    // Independent of resident name, which can change over time.
+    /// The record ID of an account's resident: `"resident-"` followed by the account record name.
+    ///
+    /// The ID is deterministic across devices and retries, so concurrent
+    /// creations converge on one record. It does not depend on the resident
+    /// name, which can change over time.
     private static func residentRecordID(
         forAccountRecordName accountRecordName: String,
         in zoneID: CKRecordZone.ID
@@ -276,6 +293,10 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         )
     }
 
+    /// Validates a `Resident` record and converts it to ``ResidentProfile``.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/invalidRecordType(expected:actual:)``
+    ///   or ``HouseholdRepositoryError/corruptedRecord(field:)``.
     private static func makeResidentProfile(from record: CKRecord) throws -> ResidentProfile {
         guard record.recordType == "Resident" else {
             throw HouseholdRepositoryError.invalidRecordType(

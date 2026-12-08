@@ -70,6 +70,8 @@ enum CollaborationLinker {
         )
     }
 
+    /// Sorts contributions by completion count (highest first), then by name,
+    /// then by record name so that the order is stable.
     private static func isOrderedBefore(
         _ lhs: ResidentContribution,
         _ rhs: ResidentContribution

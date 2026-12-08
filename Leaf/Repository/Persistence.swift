@@ -7,9 +7,17 @@
 
 import CoreData
 
+/// The Core Data stack of the app, backed by `NSPersistentCloudKitContainer`.
+///
+/// Household data is read and written through the CloudKit repositories
+/// (``CloudKitTaskRepository``, ``CloudKitHouseholdRepository`` and
+/// ``CloudKitResidentRepository``). This controller only provides the
+/// `managedObjectContext` placed in the SwiftUI environment by ``LeafApp``.
 struct PersistenceController {
+    /// The controller used by the running app, backed by a store on disk.
     static let shared = PersistenceController()
 
+    /// A controller with an in-memory store, for SwiftUI previews.
     @MainActor
     static let preview: PersistenceController = {
         let result = PersistenceController(inMemory: true)
@@ -29,8 +37,16 @@ struct PersistenceController {
         return result
     }()
 
+    /// The container that loads the `Leaf` data model.
     let container: NSPersistentCloudKitContainer
 
+    /// Creates the Core Data stack and loads its persistent stores.
+    ///
+    /// - Parameter inMemory: When `true`, the store is written to `/dev/null`, so
+    ///   nothing is persisted. Use it for previews and tests.
+    ///
+    /// - Important: The initializer stops the app with `fatalError(_:file:line:)`
+    ///   if a persistent store cannot be loaded.
     init(inMemory: Bool = false) {
         container = NSPersistentCloudKitContainer(name: "Leaf")
         if inMemory {

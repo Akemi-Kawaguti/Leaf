@@ -146,5 +146,12 @@ protocol TaskRepositoryProtocol {
     /// - Throws: A CloudKit error if subscriptions cannot be retrieved or saved.
     func registerHouseholdSubscriptions() async throws
     
+    /// Returns the database and zone of the current user's household.
+    ///
+    /// Use the result with ``HouseholdRepositoryProtocol`` and
+    /// ``ResidentRepositoryProtocol``, which receive the context explicitly.
+    ///
+    /// - Throws: ``CloudKitError/cannotFindHousehold`` if the user has no
+    ///   household, or a CloudKit error if a lookup fails.
     func householdContext() async throws -> HouseholdContext
 }

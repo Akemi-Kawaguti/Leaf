@@ -23,14 +23,15 @@ import SwiftUI
 /// ```
 enum AppFont {
 
+    /// The PostScript names of the bundled Grandstander fonts.
     private static let regular = "Grandstander-Regular"
     private static let bold = "Grandstander-Bold"
     private static let extraBold = "Grandstander-ExtraBold"
 
-    /// Main screen title in Grandstander ExtraBold, with a base size of 34 pt.
+    /// Main screen title in Grandstander Bold, with a base size of 34 pt.
     static let largeTitle = Font.custom(bold, size: 34, relativeTo: .largeTitle)
     
-    /// Emphasized variant of the main title in Grandstander Bold, with a base size of 34 pt.
+    /// Emphasized variant of the main title in Grandstander ExtraBold, with a base size of 34 pt.
     static let largeTitleEmphasized = Font.custom(extraBold, size: 34, relativeTo: .largeTitle)
 
     /// First-level heading in Grandstander Regular, with a base size of 28 pt.
