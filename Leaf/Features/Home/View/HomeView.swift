@@ -9,7 +9,7 @@ import SwiftUI
 
 struct HomeView: View {
     var body: some View {
-        Text("Leaf Home")
+        HouseholdTasksScreen(mode: .home)
     }
 }
 

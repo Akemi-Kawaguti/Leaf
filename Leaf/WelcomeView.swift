@@ -34,6 +34,7 @@ struct WelcomeView: View {
             Spacer()
             
             ComponentButton(textButton: "O que o app faz?") {
+                onCreateProfile()
             }
         }
         .padding()
