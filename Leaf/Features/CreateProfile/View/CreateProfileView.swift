@@ -12,6 +12,8 @@ import SwiftUI
 /// The profile is saved in the onboarding draft and in `AppStorage`. When the
 /// screen appears, it restores a profile typed earlier.
 struct CreateProfileView: View {
+    
+    let continueTitle: String
 
     /// Called with the trimmed name and the chosen avatar when the user continues.
     let onAddMembers: (_ name: String, _ face: Face) -> Void
@@ -32,9 +34,11 @@ struct CreateProfileView: View {
     ///   - onAddMembers: Called when the user continues to the next step.
     init(
         draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
+        continueTitle: String = "Adicionar membros",
         onAddMembers: @escaping (_ name: String, _ face: Face) -> Void
     ) {
         self.draftStore = draftStore
+        self.continueTitle = continueTitle
         self.onAddMembers = onAddMembers
     }
 
@@ -106,7 +110,7 @@ struct CreateProfileView: View {
             .scrollDismissesKeyboard(.interactively)
 
             ComponentButton(
-                textButton: "Adicionar membros"
+                textButton: continueTitle
             ) {
                 saveProfileAndContinue()
             }
@@ -161,8 +165,15 @@ struct CreateProfileView: View {
         var draft = draftStore.load() ?? OnboardingDraft()
         draft.profileName = trimmedName
         draft.profileFace = selectedFace
-        draftStore.save(draft)
 
+        let color = draft.resident.color?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if color.isEmpty {
+            draft.resident.color = "postItBlue"
+        }
+
+        draftStore.save(draft)
         onAddMembers(trimmedName, selectedFace)
     }
 }

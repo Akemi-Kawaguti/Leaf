@@ -9,7 +9,7 @@ import SwiftUI
 
 struct OnboardingAnimation: View {
     
-    let onCreateProfile: () -> Void
+    let onContinue: () -> Void
     
     @State private var trigger = false
     
@@ -40,14 +40,14 @@ struct OnboardingAnimation: View {
                 
                 Spacer()
                 
-                Text("Atribua \(Text("responsáveis").foregroundStyle(.accent).bold()) e\ne organize as demandas")
+                Text("Atribua \(Text("responsáveis").foregroundStyle(.accent).bold()) e\n organize as demandas")
                     .font(AppFont.title2)
                     .multilineTextAlignment(.center)
                 
                 Spacer()
                 
                 ComponentButton(textButton: "Continuar") {
-                    onCreateProfile()
+                    onContinue()
                 }
             }
             .padding()
@@ -64,5 +64,5 @@ struct OnboardingAnimation: View {
     }
 }
 #Preview {
-    OnboardingAnimation(onCreateProfile: {})
+    OnboardingAnimation(onContinue: {})
 }
