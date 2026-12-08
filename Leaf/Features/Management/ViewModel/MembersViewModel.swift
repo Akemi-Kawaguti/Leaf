@@ -1,0 +1,182 @@
+//
+//  MembersViewModel.swift
+//  Leaf
+//
+//  Created by Tais Akemi Kawaguti on 08/12/26.
+//
+
+import CloudKit
+import Foundation
+import Observation
+
+/// The household members shown on the management screen, and the admin-only
+/// "remove members" mode.
+///
+/// Only the administrator can enter the removal mode. The administrator can
+/// never be removed, so the removal marker is not offered for them.
+@MainActor
+@Observable
+final class MembersViewModel {
+
+    private(set) var members: [ResidentProfile] = []
+    private(set) var isLoading = false
+    private(set) var loadError: (any Error)?
+    private(set) var removalError: (any Error)?
+
+    /// Whether the removal mode is on (the red markers are visible).
+    private(set) var isRemovalModeActive = false
+
+    /// The member currently being removed, while the request is running.
+    private(set) var removingMemberID: CKRecord.ID?
+
+    /// The member the confirmation alert is asking about.
+    private(set) var memberPendingRemoval: ResidentProfile?
+
+    let currentResident: ResidentProfile
+
+    /// Whether the current user is the administrator of a household they own.
+    /// Same rule as `AddMembersViewModel.canInvite`.
+    let canManageMembers: Bool
+
+    private let household: HouseholdInfo
+    private let context: HouseholdContext
+    private let residents: any ResidentRepositoryProtocol
+    private let households: any HouseholdRepositoryProtocol
+    private var latestLoadID: UUID?
+
+    init(
+        session: ManagementSession,
+        residents: any ResidentRepositoryProtocol = CloudKitResidentRepository(),
+        households: any HouseholdRepositoryProtocol = CloudKitHouseholdRepository()
+    ) {
+        self.household = session.household
+        self.context = session.context
+        self.currentResident = session.currentResident
+        self.residents = residents
+        self.households = households
+        self.canManageMembers = session.context.database.databaseScope == .private
+            && session.context.zoneID == session.household.id.zoneID
+            && session.currentResident.householdID == session.household.id
+            && session.currentResident.id == session.household.adminResidentID
+    }
+
+    // MARK: - Reading
+
+    /// The name to display: "Você" for the current user.
+    func displayName(for member: ResidentProfile) -> String {
+        isCurrent(member) ? "Você" : member.name
+    }
+
+    func isCurrent(_ member: ResidentProfile) -> Bool {
+        member.id == currentResident.id
+    }
+
+    /// Whether the removal marker is offered for `member`.
+    func canRemove(_ member: ResidentProfile) -> Bool {
+        canManageMembers && member.id != household.adminResidentID
+    }
+
+    func load() async {
+        let loadID = UUID()
+        latestLoadID = loadID
+        isLoading = true
+        loadError = nil
+
+        do {
+            var loaded = try await residents.fetchAllResidents(
+                householdID: household.id,
+                in: context
+            )
+
+            guard latestLoadID == loadID else { return }
+
+            // A query can lag behind a write. The current user always exists.
+            if !loaded.contains(where: { $0.id == currentResident.id }) {
+                loaded.append(currentResident)
+            }
+
+            members = sorted(loaded)
+        } catch {
+            if latestLoadID == loadID && !Task.isCancelled {
+                loadError = error
+            }
+        }
+
+        if latestLoadID == loadID {
+            isLoading = false
+        }
+    }
+
+    // MARK: - Removal
+
+    /// Turns the removal markers on. Does nothing for non-administrators.
+    func startRemovalMode() {
+        guard canManageMembers, members.contains(where: canRemove) else { return }
+
+        removalError = nil
+        isRemovalModeActive = true
+    }
+
+    func finishRemovalMode() {
+        isRemovalModeActive = false
+        memberPendingRemoval = nil
+    }
+
+    /// Opens the confirmation for `member`. Only works in the removal mode.
+    func requestRemoval(of member: ResidentProfile) {
+        guard isRemovalModeActive, canRemove(member), removingMemberID == nil else { return }
+
+        memberPendingRemoval = member
+    }
+
+    func cancelRemoval() {
+        memberPendingRemoval = nil
+    }
+
+    /// Removes `member` from the household after the user confirmed.
+    ///
+    /// The member is passed in, instead of read from `memberPendingRemoval`,
+    /// because the alert clears the pending member as it closes.
+    func confirmRemoval(_ member: ResidentProfile) async {
+        guard canRemove(member), removingMemberID == nil else { return }
+
+        memberPendingRemoval = nil
+        removingMemberID = member.id
+        removalError = nil
+
+        do {
+            try await households.removeResident(member, from: household, in: context)
+            members.removeAll { $0.id == member.id }
+
+            if !members.contains(where: canRemove) {
+                isRemovalModeActive = false
+            }
+        } catch {
+            removalError = error
+        }
+
+        removingMemberID = nil
+    }
+
+    func clearRemovalError() {
+        removalError = nil
+    }
+
+    // MARK: - Helpers
+
+    /// The current user first, then the others by name.
+    private func sorted(_ residents: [ResidentProfile]) -> [ResidentProfile] {
+        residents.sorted { lhs, rhs in
+            if isCurrent(lhs) != isCurrent(rhs) {
+                return isCurrent(lhs)
+            }
+
+            let order = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            if order != .orderedSame {
+                return order == .orderedAscending
+            }
+
+            return lhs.id.recordName < rhs.id.recordName
+        }
+    }
+}
