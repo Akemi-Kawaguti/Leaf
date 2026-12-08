@@ -34,6 +34,28 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
         self.householdName = householdName
         self.timeZoneIdentifier = timeZoneIdentifier
     }
+
+    /// Nome do utilizador formatado para o rascunho do residente.
+    var profileName: String {
+        get { resident.name ?? "" }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            resident.name = trimmed.isEmpty ? nil : trimmed
+        }
+    }
+
+    /// Avatar (`Face`) selecionado no fluxo de criação de perfil.
+    var profileFace: Face {
+        get {
+            guard let avatar = resident.avatar, let face = Face(rawValue: avatar) else {
+                return .avatar1
+            }
+            return face
+        }
+        set {
+            resident.avatar = newValue.assetName
+        }
+    }
 }
 
 extension ResidentDraft {
