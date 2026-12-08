@@ -31,17 +31,15 @@ struct TaskValidationTests {
         #expect(TaskTitleValidator.isValid("ABC") == true)
     }
 
-    @Test("Title with exactly 50 characters is valid")
+    @Test("Title with exactly 40 characters is valid")
     func titleAtMaximumIsValid() {
-        let title = String(repeating: "A", count: 50)
-
+        let title = String(repeating: "A", count: 40)
         #expect(TaskTitleValidator.isValid(title) == true)
     }
 
-    @Test("Title with more than 50 characters is invalid")
+    @Test("Title with more than 40 characters is invalid")
     func titleAboveMaximumIsInvalid() {
-        let title = String(repeating: "A", count: 51)
-
+        let title = String(repeating: "A", count: 41)
         #expect(TaskTitleValidator.isValid(title) == false)
     }
 
@@ -50,4 +48,3 @@ struct TaskValidationTests {
         #expect(TaskTitleValidator.isValid("  Leaf  ") == true)
     }
 }
-
