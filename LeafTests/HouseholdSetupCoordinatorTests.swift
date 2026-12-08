@@ -15,6 +15,10 @@ import Foundation
 /// Behaves like `CloudKitHouseholdRepository`: creating twice keeps the first record.
 @MainActor
 private final class FakeHouseholdRepository: HouseholdRepositoryProtocol {
+    func removeResident(_ resident: Leaf.ResidentProfile, from household: Leaf.HouseholdInfo, in context: Leaf.HouseholdContext) async throws {
+        <#code#>
+    }
+    
     private(set) var stored: HouseholdInfo?
     private(set) var createCalls = 0
     private(set) var lastAdminResidentID: CKRecord.ID?
