@@ -29,19 +29,14 @@ struct OnboardingAnimation: View {
                 Spacer()
                 
                 OnBoardingView(trigger: $trigger) {
-                    OnBoardingItem(symbol: "suit.heart.fill", background: Color("postItPink"))
-                    OnBoardingItem(symbol: "bed.double", background: Color("postItBlue"))
-                    OnBoardingItem(symbol: "figure.walk", background: Color("postItYellow"))
-                    OnBoardingItem(symbol: "brain.head.profile", background: Color("postItGreen"))
-                    OnBoardingItem(symbol: "ear", background: Color("AccentColor"))
-                    OnBoardingItem(symbol: "figure", background: Color("postItPurple"))
-                    OnBoardingItem(symbol: "apple.logo", background: Color("postItOrange"))
+                    OnBoardingItem(symbol: "Pet", background: Color("postItPink"))
+                    OnBoardingItem(symbol: "Cleaning", background: Color("postItBlue"))
+                    OnBoardingItem(symbol: "Dishes", background: Color("postItYellow"))
+                    OnBoardingItem(symbol: "Plants", background: Color("postItGreen"))
+                    OnBoardingItem(symbol: "Market", background: Color("AccentColor"))
+                    OnBoardingItem(symbol: "Pet", background: Color("postItPurple"))
+                    OnBoardingItem(symbol: "Cooking", background: Color("postItOrange"))
                 }
-                
-                Button("Trigger Effect") {
-                    trigger.toggle()
-                }
-                .buttonStyle(.borderedProminent)
                 
                 Spacer()
                 
@@ -51,15 +46,23 @@ struct OnboardingAnimation: View {
                 
                 Spacer()
                 
-                ComponentButton(textButton: "O que o app faz?") {
+                ComponentButton(textButton: "Continuar") {
                     onCreateProfile()
                 }
             }
+            .padding()
+            .task {
+                try? await Task.sleep(for: .milliseconds(150))
+                trigger.toggle()
+                
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(7.2))
+                    trigger.toggle()
+                }
+            }
         }
-        .padding()
     }
 }
-
 #Preview {
     OnboardingAnimation(onCreateProfile: {})
 }
