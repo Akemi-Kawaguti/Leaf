@@ -14,6 +14,10 @@ enum HouseholdRepositoryError: Error, Equatable, Sendable {
     case zoneMismatch(expected: CKRecordZone.ID, actual: CKRecordZone.ID)
     case notZoneOwner(ownerName: String)
     case adminResidentMismatch(expected: CKRecord.ID, actual: CKRecord.ID)
+    /// The current account is not the household administrator.
+    case notHouseholdAdmin
+    /// The administrator cannot be removed from their own household.
+    case cannotRemoveAdministrator
     case invalidTimeZone(identifier: String)
     case invalidRecordType(expected: String, actual: String)
     case corruptedRecord(field: String)

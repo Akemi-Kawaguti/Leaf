@@ -6,10 +6,11 @@
 //
 
 import Foundation
+import CloudKit
 
 struct TaskCardData: Identifiable {
 
-    let id = UUID()
+    var id: CKRecord.ID = CKRecord.ID(recordName: UUID().uuidString)
 
     let title: String
     let date: String
