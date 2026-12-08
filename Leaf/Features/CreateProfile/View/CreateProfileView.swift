@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct CreateProfileView: View {
+    
+    let continueTitle: String
 
     let onAddMembers: (_ name: String, _ face: Face) -> Void
     private let draftStore: any OnboardingDraftStoring
@@ -20,9 +22,11 @@ struct CreateProfileView: View {
 
     init(
         draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
+        continueTitle: String = "Adicionar membros",
         onAddMembers: @escaping (_ name: String, _ face: Face) -> Void
     ) {
         self.draftStore = draftStore
+        self.continueTitle = continueTitle
         self.onAddMembers = onAddMembers
     }
 
@@ -93,7 +97,7 @@ struct CreateProfileView: View {
             .scrollDismissesKeyboard(.interactively)
 
             ComponentButton(
-                textButton: "Adicionar membros"
+                textButton: continueTitle
             ) {
                 saveProfileAndContinue()
             }
@@ -146,8 +150,15 @@ struct CreateProfileView: View {
         var draft = draftStore.load() ?? OnboardingDraft()
         draft.profileName = trimmedName
         draft.profileFace = selectedFace
-        draftStore.save(draft)
 
+        let color = draft.resident.color?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+        if color.isEmpty {
+            draft.resident.color = "postItBlue"
+        }
+
+        draftStore.save(draft)
         onAddMembers(trimmedName, selectedFace)
     }
 }
