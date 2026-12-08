@@ -7,8 +7,17 @@
 
 import SwiftUI
 
+/// The primary call-to-action button of Leaf: a full-width capsule with the accent color and a glass effect.
+///
+/// ```swift
+/// ComponentButton(textButton: "Criar perfil") {
+///     createProfile()
+/// }
+/// ``
 struct ComponentButton: View {
+    /// The button title. Defaults to "Continuar".
     var textButton: String = "Continuar"
+    /// Called when the user taps the button.
     let action: () -> Void
 
     var body: some View {

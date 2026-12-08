@@ -6,15 +6,19 @@
 //
 
 import SwiftUI
-
+/// The tabs of the main interface.
 enum MainTab: Hashable {
+    /// The "Leaf" tab, with the tasks of the selected day. See ``HomeView``.
     case home
+    /// The "Tarefas" tab, where tasks are listed, created and edited. See ``TaskView``.
     case tasks
+    /// The "Gestão" tab, with household members and reports. See ``ManagementView``.
     case management
 }
 
+/// The tab bar shown after onboarding.
 struct MainTabView: View {
-    
+    /// The selected tab.
     @Binding var selectedTab: MainTab
     
     var body: some View {
