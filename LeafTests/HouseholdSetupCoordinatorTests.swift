@@ -13,7 +13,8 @@ import Foundation
 // MARK: - Fakes
 
 /// Behaves like `CloudKitHouseholdRepository`: creating twice keeps the first record.
-private actor FakeHouseholdRepository: HouseholdRepositoryProtocol {
+@MainActor
+private final class FakeHouseholdRepository: HouseholdRepositoryProtocol {
     private(set) var stored: HouseholdInfo?
     private(set) var createCalls = 0
     private(set) var lastAdminResidentID: CKRecord.ID?
@@ -52,7 +53,8 @@ private actor FakeHouseholdRepository: HouseholdRepositoryProtocol {
 }
 
 /// Behaves like `CloudKitResidentRepository` for a single account.
-private actor FakeResidentRepository: ResidentRepositoryProtocol {
+@MainActor
+private final class FakeResidentRepository: ResidentRepositoryProtocol {
     let accountRecordName: String
     private(set) var stored: ResidentProfile?
     private(set) var createCalls = 0
@@ -104,9 +106,8 @@ private actor FakeResidentRepository: ResidentRepositoryProtocol {
         draft: ResidentDraft,
         in context: HouseholdContext
     ) async throws -> ResidentProfile {
-        throw HouseholdRepositoryError.recordNotFound(
-            try await currentResidentRecordID(in: context)
-        )
+        let recordID = try await currentResidentRecordID(in: context)
+        throw HouseholdRepositoryError.recordNotFound(recordID)
     }
 
     func fetchResidents(
@@ -129,6 +130,7 @@ private struct FakeContextResolver: HouseholdContextResolving {
 
 // MARK: - Tests
 
+@MainActor
 @Suite("Household setup coordinator")
 struct HouseholdSetupCoordinatorTests {
 
@@ -221,8 +223,8 @@ struct HouseholdSetupCoordinatorTests {
         store.save(completeDraft)
         let second = try await coordinator.resume()
 
-        #expect(await households.createCalls == 1)
-        #expect(await residents.createCalls == 1)
+        #expect(households.createCalls == 1)
+        #expect(residents.createCalls == 1)
         guard case .completed = second else {
             Issue.record("Expected a completed setup, got \(second)")
             return
@@ -240,8 +242,8 @@ struct HouseholdSetupCoordinatorTests {
         let status = try await coordinator.resume()
 
         #expect(status == .needsInput([.profile, .householdName], role: .owner))
-        #expect(await households.createCalls == 0)
-        #expect(await residents.createCalls == 0)
+        #expect(households.createCalls == 0)
+        #expect(residents.createCalls == 0)
     }
 
     @Test("A retry after a failed first attempt creates only the missing resident")
@@ -269,8 +271,8 @@ struct HouseholdSetupCoordinatorTests {
             return
         }
         #expect(result.household == existingHousehold)
-        #expect(await households.createCalls == 0)
-        #expect(await residents.createCalls == 1)
+        #expect(households.createCalls == 0)
+        #expect(residents.createCalls == 1)
     }
 
     @Test("A retry creates only the household when the resident already exists")
@@ -298,8 +300,8 @@ struct HouseholdSetupCoordinatorTests {
             return
         }
         #expect(result.resident == existingResident)
-        #expect(await households.createCalls == 1)
-        #expect(await residents.createCalls == 0)
+        #expect(households.createCalls == 1)
+        #expect(residents.createCalls == 0)
     }
 
     // MARK: Participant
@@ -322,7 +324,7 @@ struct HouseholdSetupCoordinatorTests {
 
         let first = try await coordinator.resume()
         #expect(first == .needsInput([.profile], role: .participant))
-        #expect(await residents.createCalls == 0)
+        #expect(residents.createCalls == 0)
 
         await coordinator.saveDraft(
             OnboardingDraft(resident: ResidentDraft(name: "Bruno", color: "blue", avatar: "Avatar2"))
@@ -337,7 +339,7 @@ struct HouseholdSetupCoordinatorTests {
         #expect(result.resident.name == "Bruno")
         #expect(result.resident.accountRecordName == "account-bruno")
         #expect(result.resident.householdID == household.id)
-        #expect(await households.createCalls == 0)
+        #expect(households.createCalls == 0)
     }
 
     @Test("A participant never creates the household")
@@ -354,8 +356,8 @@ struct HouseholdSetupCoordinatorTests {
         let status = try await coordinator.resume()
 
         #expect(status == .waitingForOwner(context: context))
-        #expect(await households.createCalls == 0)
-        #expect(await residents.createCalls == 0)
+        #expect(households.createCalls == 0)
+        #expect(residents.createCalls == 0)
         #expect(store.load() != nil)
     }
 
@@ -394,6 +396,7 @@ struct HouseholdSetupCoordinatorTests {
     }
 }
 
+@MainActor
 @Suite("Onboarding draft")
 struct OnboardingDraftTests {
 
