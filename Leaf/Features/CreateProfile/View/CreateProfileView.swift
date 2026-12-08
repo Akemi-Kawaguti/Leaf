@@ -2,7 +2,7 @@
 //  CreateProfileView.swift
 //  Leaf
 //
-//  Created by Mirella Bransford Lourenço on 06/12/26.
+//  Created by Isabella Avelina on 06/12/26.
 //
 
 import SwiftUI
@@ -10,12 +10,21 @@ import SwiftUI
 struct CreateProfileView: View {
 
     let onAddMembers: (_ name: String, _ face: Face) -> Void
+    private let draftStore: any OnboardingDraftStoring
 
     @AppStorage("userProfileName") private var savedName = ""
     @AppStorage("userProfileAvatar") private var savedAvatar = Face.avatar1.rawValue
 
     @State private var selectedFace: Face = .avatar1
     @State private var name = ""
+
+    init(
+        draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
+        onAddMembers: @escaping (_ name: String, _ face: Face) -> Void
+    ) {
+        self.draftStore = draftStore
+        self.onAddMembers = onAddMembers
+    }
 
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -88,6 +97,24 @@ struct CreateProfileView: View {
         .padding(.bottom, 20)
         .background(Color("appBg"))
         .onAppear {
+            loadInitialProfile()
+        }
+    }
+
+    private func loadInitialProfile() {
+        if let draft = draftStore.load() {
+            if !draft.profileName.isEmpty {
+                name = draft.profileName
+            } else if !savedName.isEmpty {
+                name = savedName
+            }
+
+            if draft.resident.avatar != nil {
+                selectedFace = draft.profileFace
+            } else if let existingFace = Face(rawValue: savedAvatar) {
+                selectedFace = existingFace
+            }
+        } else {
             if !savedName.isEmpty {
                 name = savedName
             }
@@ -99,8 +126,15 @@ struct CreateProfileView: View {
 
     private func saveProfileAndContinue() {
         guard !trimmedName.isEmpty else { return }
+
         savedName = trimmedName
         savedAvatar = selectedFace.rawValue
+
+        var draft = draftStore.load() ?? OnboardingDraft()
+        draft.profileName = trimmedName
+        draft.profileFace = selectedFace
+        draftStore.save(draft)
+
         onAddMembers(trimmedName, selectedFace)
     }
 }
