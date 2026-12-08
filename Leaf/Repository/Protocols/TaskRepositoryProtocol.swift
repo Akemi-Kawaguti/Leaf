@@ -125,7 +125,7 @@ protocol TaskRepositoryProtocol {
     ///   `CloudKitError.taskOutsideHousehold` if the record is outside the household or
     ///   `CloudKitError.unexpectedRecordType` if has an unexpected type,
     ///   `CloudKitError.taskCreatorRequired`  if the user is not its creator, or the save fails.
-    func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord
+    func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws
     
     /// Deletes a household task created by the current user.
     ///
