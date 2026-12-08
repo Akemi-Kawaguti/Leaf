@@ -7,7 +7,9 @@
 
 import SwiftUI
 
+/// A full-width card for a task on the home screen, colored with the creator's color.
 struct HomeTaskCard: View {
+    /// The task to display.
     let task: TaskCardData
 
     var body: some View {

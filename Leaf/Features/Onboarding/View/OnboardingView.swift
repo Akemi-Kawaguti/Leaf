@@ -7,13 +7,32 @@
 
 import SwiftUI
 
+/// A keyframe animation of seven items that turn from triangles into circles and rotate around a center.
+///
+/// Declare the items with ``OnBoardingBuilder``, which requires exactly seven:
+///
+/// ```swift
+/// OnBoardingView(trigger: $trigger) {
+///     OnBoardingItem(symbol: "Pet", background: .pink)
+///     // Six more items.
+/// }
+/// ```
 struct OnBoardingView: View {
+    /// Toggle to play the animation once.
     @Binding var trigger: Bool
     @State private var viewModel: OnBoardingViewModel
     private let autoStart: Bool
     private let loop: Bool
     private let loopInterval: Duration
 
+    /// Creates the animation.
+    ///
+    /// - Parameters:
+    ///   - trigger: A binding that plays the animation each time its value changes.
+    ///   - autoStart: Whether the animation starts on its own when the view appears.
+    ///   - loop: Whether the animation repeats after `loopInterval`. Only applies with `autoStart`.
+    ///   - loopInterval: The time between two plays of the animation.
+    ///   - items: The seven items to animate.
     init(
         trigger: Binding<Bool> = .constant(false),
         autoStart: Bool = true,
@@ -66,6 +85,7 @@ struct OnBoardingView: View {
     }
 
     @ViewBuilder
+    /// Draws every item for the current frame, rotated by the main rotation.
     private func animationView(frame: OnBoardingKeyframe, mainRotation: CGFloat) -> some View {
         ZStack {
             ForEach(viewModel.items) { item in
@@ -77,6 +97,7 @@ struct OnBoardingView: View {
     }
 
     @ViewBuilder
+    /// Draws one item: its shape, its icon, and the transforms computed by ``OnBoardingViewModel/metrics(for:frame:)``.
     private func itemView(
         mainRotation: CGFloat,
         item: OnBoardingItem,

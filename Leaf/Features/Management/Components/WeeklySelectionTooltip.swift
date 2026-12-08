@@ -9,8 +9,11 @@ import SwiftUI
 
 /// The bubble shown above the selected day of the weekly chart.
 struct WeeklySelectionTooltip: View {
+    /// The number of completed tasks of the selected day.
     let completed: Int
+    /// The number of tasks of the selected day.
     let total: Int
+    /// The background color of the bubble.
     let color: Color
 
     var body: some View {

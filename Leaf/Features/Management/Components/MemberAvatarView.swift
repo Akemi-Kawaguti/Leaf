@@ -12,10 +12,15 @@ import SwiftUI
 /// In the removal mode a red minus marker appears on the avatar; tapping the
 /// avatar asks to remove that member.
 struct MemberAvatarView: View {
+    /// The name shown below the avatar.
     let name: String
+    /// The avatar asset name.
     let avatar: String
+    /// Whether the red removal marker is shown. The avatar can be tapped only when it is.
     let showsRemovalMarker: Bool
+    /// Whether the member is being removed. Dims the avatar and shows a progress indicator.
     let isRemoving: Bool
+    /// Called when the user taps the avatar to remove the member.
     let onRemove: () -> Void
 
     var body: some View {
