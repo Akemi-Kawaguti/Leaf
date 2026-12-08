@@ -14,14 +14,16 @@ struct TaskView: View {
     private let repository = CloudKitTaskRepository()
 
     @State private var taskList: (tasks: [CKRecord], failureCount: Int)?
+
     @State private var refreshID = UUID()
 
     @State private var showAddTask = false
+    @State private var showEditTask = false
+
     @State private var selectedTask: TaskCardData?
 
     @State private var selectedSection: SegmentedControl.TaskSection = .toDo
 
-    // Dados temporários para visualizar os post-its
     @State private var previewTasks: [TaskCardData] = [
 
         TaskCardData(
@@ -45,6 +47,20 @@ struct TaskView: View {
         )
     ]
 
+    private var filteredTasks: [TaskCardData] {
+
+        previewTasks.filter { task in
+
+            switch selectedSection {
+
+            case .toDo:
+                return !task.isCompleted
+
+            case .completed:
+                return task.isCompleted
+            }
+        }
+    }
     var body: some View {
 
         NavigationStack {
@@ -57,7 +73,7 @@ struct TaskView: View {
                 ScrollView(showsIndicators: false) {
 
                     TaskGrid(
-                        tasks: previewTasks,
+                        tasks: filteredTasks,
                         onTaskTap: { task in
                             selectedTask = task
                         }
@@ -88,13 +104,33 @@ struct TaskView: View {
             }
             .sheet(item: $selectedTask) { task in
 
-                SheetEditTask(
+                SheetTaskDetail(
                     task: task,
-                    onSave: { updatedTask in
-                        updateTask(updatedTask, originalTask: task)
+                    onEdit: {
+                        showEditTask = true
+                    },
+                    onComplete: {
+                        toggleTaskCompletion(task)
                     }
                 )
-                .presentationDetents([.large])
+                .sheet(isPresented: $showEditTask) {
+
+                    SheetEditTask(
+                        task: task,
+                        onSave: { updatedTask in
+
+                            updateTask(
+                                updatedTask,
+                                originalTask: task
+                            )
+
+                            selectedTask = updatedTask
+                        }
+                    )
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+                }
+                .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }
         }
@@ -124,10 +160,32 @@ struct TaskView: View {
         previewTasks[index] = updatedTask
     }
 
+    private func toggleTaskCompletion(
+        _ task: TaskCardData
+    ) {
+
+        guard let index = previewTasks.firstIndex(
+            where: { $0.id == task.id }
+        ) else {
+            return
+        }
+
+        withAnimation(.easeInOut(duration: 0.25)) {
+
+            previewTasks[index].isCompleted.toggle()
+
+            selectedSection = previewTasks[index].isCompleted
+                ? .completed
+                : .toDo
+        }
+    }
+
+
     @MainActor
     private func reloadTasks() async {
 
         do {
+
             let result = try await repository.listTasks()
 
             try Task.checkCancellation()
@@ -136,7 +194,9 @@ struct TaskView: View {
 
         } catch {
 
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else {
+                return
+            }
 
             print("Failed to load household tasks: ", error)
         }
@@ -146,4 +206,3 @@ struct TaskView: View {
 #Preview {
     TaskView()
 }
-  
