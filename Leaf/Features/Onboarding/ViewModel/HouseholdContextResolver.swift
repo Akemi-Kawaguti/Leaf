@@ -1,0 +1,57 @@
+//
+//  HouseholdContextResolver.swift
+//  Leaf
+//
+//  Created by Tais Akemi Kawaguti on 08/12/26.
+//
+
+import Foundation
+import CloudKit
+
+/// Finds which database and zone hold the current account's household.
+protocol HouseholdContextResolving: Sendable {
+
+    /// The household context, or `nil` if the account has no household zone yet.
+    ///
+    /// A zone shared with the account (participant) takes precedence over an
+    /// owned zone, matching the one-household-per-account rule.
+    func currentContext() async throws -> HouseholdContext?
+}
+
+/// Looks for the zone named `"Household"` in the shared and then the private database.
+///
+/// This repeats the lookup that `CloudKitTaskRepository` keeps private
+/// (`findHouseholdZoneID(in:)` and `resolveHousehold()`), so this branch does
+/// not touch the tasks file. After integration both can share one lookup; see
+/// `Docs/HouseholdIntegration.md`.
+struct CloudKitHouseholdContextResolver: HouseholdContextResolving {
+
+    static let zoneName = "Household"
+
+    private let container: CKContainer
+
+    init(container: CKContainer = .default()) {
+        self.container = container
+    }
+
+    func currentContext() async throws -> HouseholdContext? {
+        try await CloudKitSupport.performCloudKitOperation {
+            let sharedDatabase = container.sharedCloudDatabase
+            if let zoneID = try await Self.householdZoneID(in: sharedDatabase) {
+                return HouseholdContext(database: sharedDatabase, zoneID: zoneID)
+            }
+
+            let privateDatabase = container.privateCloudDatabase
+            if let zoneID = try await Self.householdZoneID(in: privateDatabase) {
+                return HouseholdContext(database: privateDatabase, zoneID: zoneID)
+            }
+
+            return nil
+        }
+    }
+
+    private static func householdZoneID(in database: CKDatabase) async throws -> CKRecordZone.ID? {
+        let zones = try await database.allRecordZones()
+        return zones.first { $0.zoneID.zoneName == zoneName }?.zoneID
+    }
+}

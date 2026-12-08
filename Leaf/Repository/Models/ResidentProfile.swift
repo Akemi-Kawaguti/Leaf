@@ -8,7 +8,13 @@
 import Foundation
 import CloudKit
 
-struct ResidentDraft: Equatable, Sendable {
+/// The editable profile fields, before anything is saved.
+///
+/// A draft can be incomplete. `avatar` is the stable key of an illustration in
+/// the app catalog (`Face.rawValue`, for example `"Avatar3"`), never image data.
+/// `Codable` so an unfinished profile can be kept on the device until the
+/// household is known.
+struct ResidentDraft: Codable, Equatable, Sendable {
     let name: String?
     let color: String?
     let avatar: String?

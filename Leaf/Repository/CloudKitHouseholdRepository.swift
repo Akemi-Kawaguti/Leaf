@@ -20,6 +20,34 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         self.residentRepository = CloudKitResidentRepository(container: container)
     }
 
+    /// Whether `resident` is the Leaf administrator of `household`.
+    ///
+    /// This reads the `adminResident` field only. It says nothing about the
+    /// permissions the person has in the CKShare.
+    func isAdmin(
+        resident: ResidentProfile,
+        for household: HouseholdInfo
+    ) -> Bool {
+        resident.id == household.adminResidentID
+    }
+
+    func fetchHousehold(
+        in context: HouseholdContext
+    ) async throws -> HouseholdInfo? {
+        let householdRecordID = Self.householdRecordID(in: context.zoneID)
+
+        return try await CloudKitSupport.performCloudKitOperation(recordID: householdRecordID) {
+            guard let record = try await CloudKitSupport.fetchExistingRecord(
+                withID: householdRecordID,
+                in: context.database
+            ) else {
+                return nil
+            }
+
+            return try Self.makeHouseholdInfo(from: record)
+        }
+    }
+
     func getOrCreateHousehold(
         name: String,
         timeZone: TimeZone,
