@@ -104,8 +104,67 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             }
         }
     }
+    
+    func removeResident(
+        _ resident: ResidentProfile,
+        from household: HouseholdInfo,
+        in context: HouseholdContext
+    ) async throws {
+        try CloudKitSupport.validateZoneMatch(recordID: resident.id, context: context)
+        try CloudKitSupport.validateZoneMatch(recordID: household.id, context: context)
+        try Self.validateZoneOwnership(context: context)
+
+        guard resident.id != household.adminResidentID else {
+            throw HouseholdRepositoryError.cannotRemoveAdministrator
+        }
+
+        try await CloudKitSupport.performCloudKitOperation(recordID: resident.id) {
+            let currentResidentID = try await residentRepository.currentResidentRecordID(in: context)
+            guard currentResidentID == household.adminResidentID else {
+                throw HouseholdRepositoryError.notHouseholdAdmin
+            }
+
+            var recordsToSave: [CKRecord] = []
+
+            if let share = try await Self.fetchShare(in: context),
+               let participant = share.participants.first(where: {
+                   $0.userIdentity.userRecordID?.recordName == resident.accountRecordName
+               }) {
+                share.removeParticipant(participant)
+                recordsToSave.append(share)
+            }
+
+            let result = try await context.database.modifyRecords(
+                saving: recordsToSave,
+                deleting: [resident.id]
+            )
+
+            for (_, saveResult) in result.saveResults {
+                _ = try saveResult.get()
+            }
+
+            for (_, deleteResult) in result.deleteResults {
+                do {
+                    try deleteResult.get()
+                } catch let ckError as CKError where ckError.code == .unknownItem {
+                    // Already deleted: removing twice is not an error.
+                }
+            }
+        }
+    }
 
     // MARK: - Private Helpers
+    
+    private static func fetchShare(in context: HouseholdContext) async throws -> CKShare? {
+        let zone = try await context.database.recordZone(for: context.zoneID)
+
+        guard let reference = zone.share else {
+            return nil
+        }
+
+        let record = try await context.database.record(for: reference.recordID)
+        return record as? CKShare
+    }
 
     private static func validateZoneOwnership(
         context: HouseholdContext

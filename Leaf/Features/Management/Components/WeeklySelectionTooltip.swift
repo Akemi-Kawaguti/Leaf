@@ -1,0 +1,28 @@
+//
+//  WeeklySelectionTooltip.swift
+//  Leaf
+//
+//  Created by Tais Akemi Kawaguti on 08/12/26.
+//
+
+import SwiftUI
+
+/// The bubble shown above the selected day of the weekly chart.
+struct WeeklySelectionTooltip: View {
+    let completed: Int
+    let total: Int
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text("\(completed)/\(total)")
+                .font(AppFont.title3.bold())
+            Text("concluídas")
+                .font(AppFont.caption1)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 10).fill(color.gradient))
+    }
+}

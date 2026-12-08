@@ -62,4 +62,27 @@ protocol HouseholdRepositoryProtocol: Sendable {
         in context: HouseholdContext
     ) async throws -> HouseholdInfo
 
+    /// Removes a resident from the household. Only the administrator can do this.
+    ///
+    /// Deletes the resident's `Resident` record and removes their account from
+    /// the household `CKShare`, so they lose access to the zone. Repeating the
+    /// call for a resident that is already gone succeeds.
+    ///
+    /// The tasks and completions the person created are not deleted. They stay
+    /// in the household, and their account no longer matches a resident (see
+    /// `CollaborationSummary.unmatchedCounts`).
+    ///
+    /// - Parameters:
+    ///   - resident: The resident to remove.
+    ///   - household: The household the resident belongs to. Its
+    ///     `adminResidentID` identifies the administrator.
+    /// - Throws: `.cannotRemoveAdministrator` if `resident` is the administrator,
+    ///   `.notZoneOwner` and `.notHouseholdAdmin` if the current account is not
+    ///   the administrator, `.zoneMismatch`, or a mapped CloudKit error.
+    func removeResident(
+        _ resident: ResidentProfile,
+        from household: HouseholdInfo,
+        in context: HouseholdContext
+    ) async throws
+
 }
