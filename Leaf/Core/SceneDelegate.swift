@@ -38,6 +38,11 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
         Task {
             do {
                 try await repository.acceptHouseholdInvitation(metadata)
+                
+                NotificationCenter.default.post(
+                    name: .householdDatabaseDidChange,
+                    object: nil
+                )
             } catch {
                 print("Failed to accept household invitation: ", error)
             }

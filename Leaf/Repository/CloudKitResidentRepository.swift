@@ -266,7 +266,6 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
     // Resident recordName is "resident-" + userRecordID().recordName.
     // Deterministic across devices and retries so concurrent creations converge on one record.
     // Independent of resident name, which can change over time.
-    // Persists accountRecordName to match completionCounts(during:) account keys.
     private static func residentRecordID(
         forAccountRecordName accountRecordName: String,
         in zoneID: CKRecordZone.ID
