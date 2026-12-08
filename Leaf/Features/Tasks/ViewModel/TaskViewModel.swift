@@ -110,7 +110,6 @@ final class TaskViewModel {
             if latestLoadID == loadID && !Task.isCancelled {
                 loadError = error
             }
-            loadError = error
         }
         
         if latestLoadID == loadID {
