@@ -179,4 +179,6 @@ protocol TaskRepositoryProtocol {
     /// Existing subscriptions with the household subscription identifiers are reused.
     /// - Throws: A CloudKit error if subscriptions cannot be retrieved or saved.
     func registerHouseholdSubscriptions() async throws
+    
+    func householdContext() async throws -> HouseholdContext
 }

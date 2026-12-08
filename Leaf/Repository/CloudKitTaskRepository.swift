@@ -746,4 +746,10 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         
         throw CloudKitError.cannotFindHousehold
     }
+    
+    func householdContext() async throws -> HouseholdContext {
+        let household = try await resolveHousehold()
+        
+        return HouseholdContext(database: household.database, zoneID: household.zoneID)
+    }
 }
