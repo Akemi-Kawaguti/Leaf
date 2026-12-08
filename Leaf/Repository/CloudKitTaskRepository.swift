@@ -619,11 +619,11 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return repeats(task, on: selectedWeekday)
     }
     
-    func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws -> CKRecord {
+    func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws {
         let (database, task) = try await taskForMutation(withID: id)
         apply(draft, to: task)
         
-        return try await database.save(task)
+        _ = try await database.save(task)
     }
     
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID {
