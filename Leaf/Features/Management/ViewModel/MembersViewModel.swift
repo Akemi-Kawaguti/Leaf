@@ -44,16 +44,17 @@ final class MembersViewModel {
     private let households: any HouseholdRepositoryProtocol
     private var latestLoadID: UUID?
 
+    @MainActor
     init(
         session: ManagementSession,
-        residents: any ResidentRepositoryProtocol = CloudKitResidentRepository(),
-        households: any HouseholdRepositoryProtocol = CloudKitHouseholdRepository()
+        residents: (any ResidentRepositoryProtocol)? = nil,
+        households: (any HouseholdRepositoryProtocol)? = nil
     ) {
         self.household = session.household
         self.context = session.context
         self.currentResident = session.currentResident
-        self.residents = residents
-        self.households = households
+        self.residents = residents ?? CloudKitResidentRepository()
+        self.households = households ?? CloudKitHouseholdRepository()
         self.canManageMembers = session.context.database.databaseScope == .private
             && session.context.zoneID == session.household.id.zoneID
             && session.currentResident.householdID == session.household.id
