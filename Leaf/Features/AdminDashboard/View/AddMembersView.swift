@@ -8,18 +8,35 @@
 import CloudKit
 import SwiftUI
 
+/// The last onboarding screen, where the user can invite the people they live with.
+///
+/// Shows the user's avatar and a button that opens the system sharing sheet
+/// for the household.
 struct AddMembersView: View {
 
+    /// The repository that prepares the household share.
     let repository: any TaskRepositoryProtocol
+    /// The name entered on the profile screen.
     let creatorName: String
+    /// The avatar chosen on the profile screen.
     let creatorFace: Face
+    /// The onboarding draft, used when the name or the avatar was not passed in.
     let draftStore: any OnboardingDraftStoring
+    /// Called when the user finishes onboarding.
     let onFinish: () -> Void
 
     @State private var shareToPresent: CKShare?
     @State private var isPreparingInvite = false
     @State private var inviteError: String?
 
+    /// Creates the screen.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that prepares the household share.
+    ///   - creatorName: The name entered on the profile screen.
+    ///   - creatorFace: The avatar chosen on the profile screen.
+    ///   - draftStore: The onboarding draft.
+    ///   - onFinish: Called when the user finishes onboarding.
     init(
         repository: any TaskRepositoryProtocol,
         creatorName: String,
@@ -34,6 +51,7 @@ struct AddMembersView: View {
         self.onFinish = onFinish
     }
 
+    /// The name to show: ``creatorName``, then the draft name, then "Você".
     private var resolvedName: String {
         let trimmed = creatorName.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
@@ -45,6 +63,7 @@ struct AddMembersView: View {
         return "Você"
     }
 
+    /// The avatar to show: ``creatorFace`` when it is not the default, otherwise the draft avatar.
     private var resolvedFace: Face {
         if creatorFace != .avatar1 {
             return creatorFace
@@ -130,7 +149,7 @@ struct AddMembersView: View {
             Text(inviteError ?? "")
         }
     }
-
+    /// Prepares the household share and presents it, or shows an alert if it fails.
     private func inviteMember() async {
         guard !isPreparingInvite else { return }
         isPreparingInvite = true

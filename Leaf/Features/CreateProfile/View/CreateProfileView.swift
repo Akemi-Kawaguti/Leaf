@@ -7,17 +7,29 @@
 
 import SwiftUI
 
+/// The onboarding screen where the user chooses a name and an avatar.
+///
+/// The profile is saved in the onboarding draft and in `AppStorage`. When the
+/// screen appears, it restores a profile typed earlier.
 struct CreateProfileView: View {
 
+    /// Called with the trimmed name and the chosen avatar when the user continues.
     let onAddMembers: (_ name: String, _ face: Face) -> Void
     private let draftStore: any OnboardingDraftStoring
-
+    
+    /// The last profile name saved on this device.
     @AppStorage("userProfileName") private var savedName = ""
+    /// The raw value of the last avatar saved on this device.
     @AppStorage("userProfileAvatar") private var savedAvatar = Face.avatar1.rawValue
 
     @State private var selectedFace: Face = .avatar1
     @State private var name = ""
 
+    /// Creates the profile screen.
+    ///
+    /// - Parameters:
+    ///   - draftStore: Where the profile is kept until the household exists.
+    ///   - onAddMembers: Called when the user continues to the next step.
     init(
         draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
         onAddMembers: @escaping (_ name: String, _ face: Face) -> Void
@@ -26,6 +38,7 @@ struct CreateProfileView: View {
         self.onAddMembers = onAddMembers
     }
 
+    /// The typed name without surrounding whitespace. The button is disabled while it is empty.
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -114,6 +127,7 @@ struct CreateProfileView: View {
         }
     }
 
+    /// Fills the form from the draft, or from `AppStorage` when the draft has no value.
     private func loadInitialProfile() {
         if let draft = draftStore.load() {
             if !draft.profileName.isEmpty {
@@ -137,6 +151,7 @@ struct CreateProfileView: View {
         }
     }
 
+    /// Saves the profile and calls ``onAddMembers``.
     private func saveProfileAndContinue() {
         guard !trimmedName.isEmpty else { return }
 
