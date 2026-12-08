@@ -7,11 +7,14 @@
 
 import SwiftUI
 
+/// A text field in a gray capsule, used for the task title.
 struct TaskTextField: View {
 
 
+    /// The text being edited.
     @Binding var text: String
 
+    /// The text shown while the field is empty.
     var placeholder: String = "Título"
 
     var body: some View {

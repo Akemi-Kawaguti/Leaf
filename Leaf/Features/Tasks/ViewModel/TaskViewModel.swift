@@ -9,19 +9,31 @@ import CloudKit
 import Foundation
 import Observation
 
+/// Loads the pending and completed tasks of a day, and completes or deletes tasks.
+///
+/// Only the creator of a task can complete or delete it. See ``canManage(_:)``.
 @MainActor
 @Observable
 final class TaskViewModel {
+    /// The day whose tasks are loaded.
     private(set) var selectedDay: Date
+    /// The tasks still pending on the selected day.
     private(set) var pendingTasks: [CKRecord] = []
+    /// The tasks completed on the selected day.
     private(set) var completedTasks: [CKRecord] = []
+    /// The number of records that failed to load. When greater than zero, the lists may be incomplete.
     private(set) var failureCount = 0
     
+    /// Whether a load is in progress.
     private(set) var isLoading = false
+    /// The error of the last load, if it failed.
     private(set) var loadError: (any Error)?
+    /// The error of the last completion or deletion, if it failed.
     private(set) var mutationError: (any Error)?
+    /// The tasks with a completion or deletion in progress.
     private(set) var busyTaskIDs: Set<CKRecord.ID> = []
     
+    /// The resident used to filter the visible tasks, or `nil` to show every task.
     var selectedResident: ResidentProfile?
     
     private let repository: any TaskRepositoryProtocol
@@ -29,6 +41,13 @@ final class TaskViewModel {
     private let timeZone: TimeZone
     private var latestLoadID: UUID?
     
+    /// Creates a view model for a household.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that reads and changes tasks.
+    ///   - currentAccountID: The current iCloud account.
+    ///   - timeZone: The household time zone.
+    ///   - selectedDay: The day to load first.
     init(
         repository: any TaskRepositoryProtocol,
         currentAccountID: CKRecord.ID,
@@ -41,6 +60,7 @@ final class TaskViewModel {
         self.selectedDay = selectedDay
     }
     
+    /// The pending tasks, filtered by ``selectedResident``.
     var visiblePendingTasks: [CKRecord] {
         HouseholdTaskIdentity.tasks(
             pendingTasks,
@@ -49,6 +69,7 @@ final class TaskViewModel {
         )
     }
     
+    /// The completed tasks, filtered by ``selectedResident``.
     var visibleCompletedTasks: [CKRecord] {
         HouseholdTaskIdentity.tasks(
             completedTasks,
@@ -57,6 +78,7 @@ final class TaskViewModel {
         )
     }
     
+    /// Whether the current user created the task, and so can edit, complete or delete it.
     func canManage(_ task: CKRecord) -> Bool {
         HouseholdTaskIdentity.authorAccountName(
             of: task,
@@ -64,6 +86,10 @@ final class TaskViewModel {
         ) == currentAccountID.recordName
     }
     
+    /// Selects a day and loads its tasks.
+    ///
+    /// The lists are cleared first when the day changes, so tasks of the previous
+    /// day are never shown as tasks of the new day.
     func selectDay(_ day: Date) async {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -78,6 +104,9 @@ final class TaskViewModel {
         await reload()
     }
     
+    /// Loads the pending and completed tasks of the selected day.
+    ///
+    /// When loads overlap, only the latest one updates the state.
     func reload() async {
         let loadID = UUID()
         let day = selectedDay
@@ -117,6 +146,11 @@ final class TaskViewModel {
         }
     }
     
+    /// Marks a task as completed on the selected day, then reloads the tasks.
+    ///
+    /// - Returns: `true` if the task was completed, `false` if the user cannot
+    ///   manage it, if it is already busy, or if the request failed. In that case,
+    ///   ``mutationError`` describes the failure.
     func complete(_ task: CKRecord) async -> Bool {
         guard canManage(task),
               busyTaskIDs.insert(task.recordID).inserted else {
@@ -143,6 +177,11 @@ final class TaskViewModel {
         return true
     }
     
+    /// Deletes a task, then reloads the tasks.
+    ///
+    /// - Returns: `true` if the task was deleted, `false` if the user cannot
+    ///   manage it, if it is already busy, or if the request failed. In that case,
+    ///   ``mutationError`` describes the failure.
     func delete(_ task: CKRecord) async -> Bool {
         guard canManage(task),
               busyTaskIDs.insert(task.recordID).inserted else {

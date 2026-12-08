@@ -8,11 +8,17 @@
 import SwiftUI
 import CloudKit
 
+/// A sheet that creates a task, or edits an existing one.
+///
+/// The user enters a title of 3 to 50 characters, chooses an icon, and can
+/// schedule the task, repeat it on weekdays and mark it as a priority. When
+/// editing, the sheet can also delete the task.
 struct SheetAddTask: View {
 
     @Environment(\.dismiss) private var dismiss
 
     @State private var editor: TaskEditorViewModel
+    /// Whether the recurrence switch is on.
     @State private var repeatsTask: Bool
     @State private var confirmDelete = false
     @State private var isDeleting = false
@@ -22,11 +28,21 @@ struct SheetAddTask: View {
     private let onSaved: () -> Void
     private let onDelete: (() async -> Bool)?
 
+    /// The weekday initials in Portuguese, from Monday to Sunday.
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
+    /// The weekdays matching `weekdays`.
     private let weekdayValues: [WeekDay] = [
         .monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday
     ]
 
+    /// Creates the sheet.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that saves the task.
+    ///   - task: The task to edit, or `nil` to create a task.
+    ///   - onDelete: Deletes the task and returns whether it succeeded. When
+    ///     `nil`, the delete button is hidden.
+    ///   - onSaved: Called after the task is saved, before the sheet is dismissed.
     init(
         repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
         task: CKRecord? = nil,
@@ -41,6 +57,7 @@ struct SheetAddTask: View {
         self.onSaved = onSaved
     }
 
+    /// Whether the trimmed title is shorter than 3 or longer than 50 characters.
     private var isTitleInvalid: Bool {
         let count = editor.title.trimmingCharacters(in: .whitespacesAndNewlines).count
         return !(3...50).contains(count)
@@ -50,6 +67,7 @@ struct SheetAddTask: View {
         editor.scheduledDate != nil
     }
 
+    /// Turns scheduling on (with the current date) or off (clearing the date).
     private var scheduleBinding: Binding<Bool> {
         Binding(
             get: { editor.scheduledDate != nil },
@@ -59,6 +77,7 @@ struct SheetAddTask: View {
         )
     }
 
+    /// The scheduled date, or the current date while none is set.
     private var dateBinding: Binding<Date> {
         Binding(
             get: { editor.scheduledDate ?? .now },
@@ -138,6 +157,7 @@ struct SheetAddTask: View {
         }
     }
 
+    /// The icon choices, as pairs of a Portuguese label and an asset name.
     private var iconSection: some View {
         let options = [
             ("Varrer", "Sweeping"),
@@ -168,6 +188,7 @@ struct SheetAddTask: View {
         }
     }
 
+    /// The scheduling switch and, when on, the date and time pickers.
     private var schedulingSection: some View {
         VStack(spacing: 10) {
             OptionToggle(
@@ -215,6 +236,9 @@ struct SheetAddTask: View {
         .animation(.easeInOut(duration: 0.25), value: isScheduled)
     }
 
+    /// The recurrence switch and, when on, the weekday selector.
+    ///
+    /// Turning recurrence off clears the selected weekdays.
     private var recurrenceSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Recorrência")
@@ -253,6 +277,7 @@ struct SheetAddTask: View {
         .animation(.easeInOut(duration: 0.25), value: repeatsTask)
     }
 
+    /// Circular buttons that add or remove each weekday.
     private var weekdaySelector: some View {
         HStack(spacing: 4) {
             ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
@@ -285,6 +310,7 @@ struct SheetAddTask: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The priority switch.
     private var prioritySection: some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Prioridade")
@@ -304,6 +330,7 @@ struct SheetAddTask: View {
             .foregroundStyle(.secondary)
     }
 
+    /// Saves the task, then calls `onSaved` and dismisses the sheet.
     private func saveTask() {
         guard !isTitleInvalid, !isDeleting else { return }
 
@@ -316,11 +343,16 @@ struct SheetAddTask: View {
     }
 }
 
+/// The toolbar of the task sheets: a close button, a title and a confirm button.
 struct SheetsToolbar: ToolbarContent {
 
+    /// Called when the user taps the confirm button.
     let onConfirm: () -> Void
+    /// Called when the user taps the close button.
     let onClose: () -> Void
+    /// The title shown in the middle of the toolbar.
     let title: String
+    /// Whether the confirm button is disabled.
     var isConfirmDisabled: Bool = false
 
     var body: some ToolbarContent {
@@ -348,6 +380,7 @@ struct SheetsToolbar: ToolbarContent {
 
 private extension View {
 
+    /// Places the content in a gray capsule 68 points high.
     func toggleContainerStyle() -> some View {
         self
             .padding(.horizontal, 16)
