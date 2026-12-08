@@ -1,79 +1,344 @@
-//
-//  OnBoardingFlowView.swift
-//  Leaf
-//
-//  Created by João Cláudio dos Santos Souza on 07/12/26.
-//
-
-import Foundation
+import CloudKit
+import Combine
 import SwiftUI
 
 private enum OnboardingRoute: Hashable {
-    case onboardingTwo
-    case createProfile
+    case tasksIntro
+    case resultsIntro
+    case ownerProfile
+    case participantProfile
     case addMembers
 }
 
+private enum OnboardingEntry {
+    case loading
+    case host
+    case guest(name: String, face: Face)
+    case waiting
+    case failed(String)
+}
+
 struct OnboardingFlowView: View {
+    let onFinish: (MainTab) -> Void
 
+    @State private var entry: OnboardingEntry = .loading
     @State private var path: [OnboardingRoute] = []
-    @State private var creatorName = ""
-    @State private var creatorFace: Face = .avatar1
+    @State private var setupResult: HouseholdSetupResult?
+    @State private var isSubmitting = false
+    @State private var submissionError: String?
+    @State private var refreshID = UUID()
 
-    private let draftStore: any OnboardingDraftStoring
-    private let repository: any TaskRepositoryProtocol
-    let onFinish: () -> Void
-
-    init(
-        draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
-        repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
-        onFinish: @escaping () -> Void
-    ) {
-        self.draftStore = draftStore
-        self.repository = repository
-        self.onFinish = onFinish
-    }
+    private let tasks = CloudKitTaskRepository()
+    private let households = CloudKitHouseholdRepository()
+    private let residents = CloudKitResidentRepository()
+    private let resolver = CloudKitHouseholdContextResolver()
+    private let draftStore = UserDefaultsOnboardingDraftStore()
+    private let coordinator = HouseholdSetupCoordinator.shared
 
     var body: some View {
         NavigationStack(path: $path) {
-            WelcomeView(onOnboarding2: { path.append(.onboardingTwo) })
+            entryView
                 .navigationDestination(for: OnboardingRoute.self) { route in
                     switch route {
-                    case .onboardingTwo:
-                        OnboardingAnimation(onCreateProfile: {
-                            path.append(.createProfile)
-                        })
-                    case .createProfile:
-                        CreateProfileView(draftStore: draftStore) { name, face in
-                            handleProfileCreated(name: name, face: face)
+                    case .tasksIntro:
+                        OnboardingAnimation {
+                            path.append(.resultsIntro)
                         }
+
+                    case .resultsIntro:
+                        VStack(spacing: 24) {
+                            Spacer()
+
+                            Text("Visualize seu resultado")
+                                .font(AppFont.largeTitle)
+
+                            Spacer()
+
+                            Image("ChartImage")
+                                .resizable()
+                                .scaledToFit()
+                                .accessibilityHidden(true)
+
+                            Spacer()
+
+                            Text("Veja as tarefas concluídas e quais ainda precisam ser feitas.")
+                                .font(AppFont.title2)
+
+                            Spacer()
+
+                            ComponentButton(textButton: "Comece a usar") {
+                                path.append(.ownerProfile)
+                            }
+                        }
+                        .multilineTextAlignment(.center)
+                        .padding()
+
+                    case .ownerProfile:
+                        profile(for: .owner)
+
+                    case .participantProfile:
+                        profile(for: .participant)
+
                     case .addMembers:
-                        AddMembersView(
-                            repository: repository,
-                            creatorName: creatorName,
-                            creatorFace: creatorFace,
-                            onFinish: onFinish
-                        )
+                        if let result = setupResult {
+                            AddMembersView(
+                                repository: tasks,
+                                creatorName: result.resident.name,
+                                creatorFace: result.resident.face,
+                                draftStore: draftStore,
+                                loadOtherResidents: {
+                                    let profiles = try await residents.fetchAllResidents(
+                                        householdID: result.household.id,
+                                        in: result.context
+                                    )
+
+                                    return profiles
+                                        .filter { $0.id != result.resident.id }
+                                        .sorted {
+                                            $0.name.localizedCaseInsensitiveCompare($1.name)
+                                                == .orderedAscending
+                                        }
+                                },
+                                onFinish: { onFinish(.tasks) }
+                            )
+                        }
                     }
                 }
         }
+        .task(id: refreshID) {
+            await restore()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
+        ) { _ in
+            if case .waiting = entry {
+                refreshID = UUID()
+            }
+        }
+        .alert(
+            "Não foi possível salvar o perfil",
+            isPresented: Binding(
+                get: { submissionError != nil },
+                set: { if !$0 { submissionError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(submissionError ?? "")
+        }
     }
 
-    private func handleProfileCreated(name: String, face: Face) {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedName.isEmpty else { return }
+    @ViewBuilder
+    private var entryView: some View {
+        switch entry {
+        case .loading:
+            ProgressView("Verificando residência…")
 
-        var draft = draftStore.load() ?? OnboardingDraft()
-        draft.profileName = trimmedName
-        draft.profileFace = face
-        draftStore.save(draft)
+        case .host:
+            WelcomeView {
+                path.append(.tasksIntro)
+            }
 
-        creatorName = trimmedName
-        creatorFace = face
-        path.append(.addMembers)
+        case .guest(let name, let face):
+            VStack(spacing: 24) {
+                Spacer()
+
+                Text("\(name) te convidou para a sua residência")
+                    .font(AppFont.largeTitle)
+                    .multilineTextAlignment(.center)
+
+                ProfilePhoto(imageName: face.assetName)
+
+                Text(name)
+                    .font(.headline)
+
+                Spacer()
+
+                ComponentButton(textButton: "Crie seu perfil") {
+                    path.append(.participantProfile)
+                }
+            }
+            .padding()
+            .background(Color("appBg"))
+
+        case .waiting:
+            ContentUnavailableView {
+                Label("Aguardando a residência", systemImage: "house")
+            } description: {
+                Text("Seu convite foi aceito. A casa ou o perfil de quem convidou ainda não está disponível.")
+            } actions: {
+                Button("Verificar novamente") {
+                    refreshID = UUID()
+                }
+            }
+
+        case .failed(let message):
+            ContentUnavailableView {
+                Label("Não foi possível abrir a residência", systemImage: "house")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Tentar novamente") {
+                    refreshID = UUID()
+                }
+            }
+        }
     }
-}
 
-#Preview {
-    OnboardingFlowView(onFinish: {})
+    private func profile(for role: HouseholdRole) -> some View {
+        CreateProfileView(
+            draftStore: draftStore,
+            continueTitle: role == .owner
+                ? "Adicionar membros"
+                : "Entrar na residência"
+        ) { _, _ in
+            guard !isSubmitting else { return }
+            isSubmitting = true
+
+            Task {
+                await submitProfile(for: role)
+            }
+        }
+        .disabled(isSubmitting)
+        .navigationBarBackButtonHidden(isSubmitting)
+        .overlay {
+            if isSubmitting {
+                ProgressView("Salvando perfil…")
+                    .padding()
+                    .background(.regularMaterial, in: .rect(cornerRadius: 12))
+            }
+        }
+    }
+
+    @MainActor
+    private func restore() async {
+        do {
+            guard let context = try await resolver.currentContext() else {
+                try Task.checkCancellation()
+                entry = .host
+                return
+            }
+
+            let household = try await households.fetchHousehold(in: context)
+            let resident = try await residents.fetchCurrentResident(in: context)
+            try Task.checkCancellation()
+
+            if let household, let resident, resident.householdID == household.id {
+                onFinish(.home)
+                return
+            }
+
+            if context.database.databaseScope == .private {
+                // O host já iniciou a configuração e pode retomá-la no perfil.
+                entry = .host
+                path = [.tasksIntro, .resultsIntro, .ownerProfile]
+                return
+            }
+
+            guard let household else {
+                entry = .waiting
+                return
+            }
+
+            // O ID do administrador aponta para o perfil Leaf de quem convidou.
+            let admin: CKRecord
+            do {
+                admin = try await context.database.record(
+                    for: household.adminResidentID
+                )
+            } catch let error as CKError where error.code == .unknownItem {
+                try Task.checkCancellation()
+                entry = .waiting
+                return
+            }
+
+            try Task.checkCancellation()
+
+            guard let name = admin["name"] as? String,
+                  let avatar = admin["avatar"] as? String,
+                  let face = Face(rawValue: avatar) else {
+                entry = .failed("O perfil de quem convidou está incompleto.")
+                return
+            }
+
+            entry = .guest(name: name, face: face)
+        } catch {
+            guard !Task.isCancelled else { return }
+            entry = .failed(error.localizedDescription)
+        }
+    }
+
+    @MainActor
+    private func submitProfile(for role: HouseholdRole) async {
+        defer { isSubmitting = false }
+
+        do {
+            guard var draft = draftStore.load(), draft.resident.isComplete else {
+                submissionError = "Preencha o nome e escolha uma carinha."
+                return
+            }
+
+            if role == .owner {
+                let name = draft.householdName?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+
+                if name.isEmpty {
+                    draft.householdName = "Minha residência"
+                    draftStore.save(draft)
+                }
+
+                try await tasks.createHousehold()
+            }
+
+            let status = try await coordinator.resume()
+            try Task.checkCancellation()
+
+            switch status {
+            case .completed(let result):
+                guard result.role == role else {
+                    path = []
+                    refreshID = UUID()
+                    return
+                }
+
+                if result.role == .owner {
+                    // Se voltou de "Adicione Membros" e editou o perfil,
+                    // resume() recupera o residente que já existe.
+                    var profile = result.resident
+
+                    if profile.name != draft.resident.name ||
+                        profile.avatar != draft.resident.avatar ||
+                        profile.color != draft.resident.color {
+                        profile = try await residents.updateCurrentResident(
+                            draft: draft.resident,
+                            in: result.context
+                        )
+                    }
+
+                    setupResult = HouseholdSetupResult(
+                        role: result.role,
+                        context: result.context,
+                        household: result.household,
+                        resident: profile
+                    )
+                    path.append(.addMembers)
+                } else {
+                    onFinish(.tasks)
+                }
+
+            case .waitingForOwner:
+                path = []
+                entry = .waiting
+
+            case .needsInput:
+                submissionError = "Ainda faltam dados para concluir o perfil ou a residência."
+
+            case .noHousehold:
+                submissionError = "A residência não está disponível nesta conta do iCloud."
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            submissionError = error.localizedDescription
+        }
+    }
 }

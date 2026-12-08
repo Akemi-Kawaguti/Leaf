@@ -11,8 +11,6 @@ import CloudKit
 
 /// Handles household invitations delivered when a scene connects or while an existing scene is available.
 final class SceneDelegate: NSObject, UIWindowSceneDelegate {
-    /// The repository used to accept household invitations.
-    private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
     
     /// Starts processing a household invitation included in the scene's connection options.
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -33,19 +31,6 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     ///
     /// - Parameter metadata: The share metadata supplied by the scene callback.
     private func handleShareInvitation(_ metadata: CKShare.Metadata) {
-        print("Received share invitation for \(metadata.containerIdentifier)")
-        
-        Task {
-            do {
-                try await repository.acceptHouseholdInvitation(metadata)
-                
-                NotificationCenter.default.post(
-                    name: .householdDatabaseDidChange,
-                    object: nil
-                )
-            } catch {
-                print("Failed to accept household invitation: ", error)
-            }
-        }
+        HouseholdInvitationInbox.shared.receive(metadata)
     }
 }
