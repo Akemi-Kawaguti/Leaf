@@ -37,3 +37,13 @@ struct ResidentProfile: Identifiable, Equatable, Sendable {
         self.householdID = householdID
     }
 }
+
+struct ResidentPage: Equatable, Sendable {
+    let residents: [ResidentProfile]
+    let nextCursor: CKQueryOperation.Cursor?
+
+    init(residents: [ResidentProfile], nextCursor: CKQueryOperation.Cursor?) {
+        self.residents = residents
+        self.nextCursor = nextCursor
+    }
+}
