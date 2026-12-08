@@ -13,13 +13,30 @@ struct WelcomeView: View {
     let onCreateProfile: () -> Void
     
     var body: some View {
+        
         VStack {
-            Text("Bem-vindo(a) ao Leaf ")
+            Spacer()
             
-            ComponentButton(textButton: "Criar perfil") {
-                onCreateProfile()
+            Text("Bem vindo(a)\nao Leaf")
+                .font(AppFont.largeTitle)
+                .multilineTextAlignment(.center)
+            
+            Spacer()
+            
+            Image ("AntLeaf")
+            
+            Spacer()
+            
+            Text("Dividir \(Text("tarefas").foregroundStyle(.accent).bold()) as\ntorna mais leves!")
+                .font(AppFont.title2)
+                .multilineTextAlignment(.center)
+            
+            Spacer()
+            
+            ComponentButton(textButton: "O que o app faz?") {
             }
         }
+        .padding()
     }
 }
 
