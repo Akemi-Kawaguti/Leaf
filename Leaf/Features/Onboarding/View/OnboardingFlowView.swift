@@ -19,8 +19,19 @@ struct OnboardingFlowView: View {
     @State private var creatorName = ""
     @State private var creatorFace: Face = .avatar1
 
-    private let repository = CloudKitTaskRepository()
+    private let draftStore: any OnboardingDraftStoring
+    private let repository: any TaskRepositoryProtocol
     let onFinish: () -> Void
+
+    init(
+        draftStore: any OnboardingDraftStoring = UserDefaultsOnboardingDraftStore(),
+        repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
+        onFinish: @escaping () -> Void
+    ) {
+        self.draftStore = draftStore
+        self.repository = repository
+        self.onFinish = onFinish
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -28,10 +39,8 @@ struct OnboardingFlowView: View {
                 .navigationDestination(for: OnboardingRoute.self) { route in
                     switch route {
                     case .createProfile:
-                        CreateProfileView { name, face in
-                            creatorName = name
-                            creatorFace = face
-                            path.append(.addMembers)
+                        CreateProfileView(draftStore: draftStore) { name, face in
+                            handleProfileCreated(name: name, face: face)
                         }
                     case .addMembers:
                         AddMembersView(
@@ -43,6 +52,20 @@ struct OnboardingFlowView: View {
                     }
                 }
         }
+    }
+
+    private func handleProfileCreated(name: String, face: Face) {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else { return }
+
+        var draft = draftStore.load() ?? OnboardingDraft()
+        draft.profileName = trimmedName
+        draft.profileFace = face
+        draftStore.save(draft)
+
+        creatorName = trimmedName
+        creatorFace = face
+        path.append(.addMembers)
     }
 }
 
