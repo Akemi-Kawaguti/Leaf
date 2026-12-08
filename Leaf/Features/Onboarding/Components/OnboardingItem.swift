@@ -11,7 +11,7 @@ import SwiftUI
 struct OnBoardingItem: Identifiable, Sendable {
     var id: String = UUID().uuidString
     var symbol: String
-    var tint: Color = .white
+    var tint: Color = .black
     var background: Color
 }
 

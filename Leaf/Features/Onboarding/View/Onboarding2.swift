@@ -29,13 +29,13 @@ struct Onboarding2: View {
                     Spacer()
                     
                     OnBoardingView(trigger: $trigger) {
-                        OnBoardingItem(symbol: "suit.heart.fill", background: .red)
-                        OnBoardingItem(symbol: "bed.double", background: .indigo)
-                        OnBoardingItem(symbol: "figure.walk", background: .orange)
-                        OnBoardingItem(symbol: "brain.head.profile", background: .cyan)
-                        OnBoardingItem(symbol: "ear", background: .green)
-                        OnBoardingItem(symbol: "figure", background: .purple)
-                        OnBoardingItem(symbol: "apple.logo", background: .blue)
+                        OnBoardingItem(symbol: "suit.heart.fill", background: Color("postItPink"))
+                        OnBoardingItem(symbol: "bed.double", background: Color("postItBlue"))
+                        OnBoardingItem(symbol: "figure.walk", background: Color("postItYellow"))
+                        OnBoardingItem(symbol: "brain.head.profile", background: Color("postItGreen"))
+                        OnBoardingItem(symbol: "ear", background: Color("AccentColor"))
+                        OnBoardingItem(symbol: "figure", background: Color("postItPurple"))
+                        OnBoardingItem(symbol: "apple.logo", background: Color("postItOrange"))
                     }
 
                     Button("Trigger Effect") {
