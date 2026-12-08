@@ -9,10 +9,17 @@ import SwiftUI
 
 struct CreateProfileView: View {
 
-    let onAddMembers: () -> Void
+    let onAddMembers: (_ name: String, _ face: Face) -> Void
+
+    @AppStorage("userProfileName") private var savedName = ""
+    @AppStorage("userProfileAvatar") private var savedAvatar = Face.avatar1.rawValue
 
     @State private var selectedFace: Face = .avatar1
     @State private var name = ""
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     var body: some View {
 
@@ -29,11 +36,9 @@ struct CreateProfileView: View {
                     .foregroundStyle(.secondary)
             }
 
-
             ProfilePhoto(imageName: selectedFace.assetName)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 28)
-
 
             VStack(alignment: .leading, spacing: 20) {
 
@@ -44,7 +49,6 @@ struct CreateProfileView: View {
                 FaceOptions(selectedFace: $selectedFace)
             }
             .padding(.top, 38)
-
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("Nome")
@@ -72,8 +76,10 @@ struct CreateProfileView: View {
             ComponentButton(
                 textButton: "Adicionar membros"
             ) {
-                onAddMembers()
+                saveProfileAndContinue()
             }
+            .disabled(trimmedName.isEmpty)
+            .opacity(trimmedName.isEmpty ? 0.5 : 1.0)
             .frame(maxWidth: .infinity)
 
         }
@@ -81,9 +87,24 @@ struct CreateProfileView: View {
         .padding(.top, 20)
         .padding(.bottom, 20)
         .background(Color("appBg"))
+        .onAppear {
+            if !savedName.isEmpty {
+                name = savedName
+            }
+            if let existingFace = Face(rawValue: savedAvatar) {
+                selectedFace = existingFace
+            }
+        }
+    }
+
+    private func saveProfileAndContinue() {
+        guard !trimmedName.isEmpty else { return }
+        savedName = trimmedName
+        savedAvatar = selectedFace.rawValue
+        onAddMembers(trimmedName, selectedFace)
     }
 }
 
 #Preview {
-    CreateProfileView(onAddMembers: {})
+    CreateProfileView { _, _ in }
 }
