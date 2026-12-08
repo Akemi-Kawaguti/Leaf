@@ -1,204 +1,327 @@
-//
-//  TaskView.swift
-//  Leaf
-//
-//  Created by João Cláudio dos Santos Souza on 03/12/26.
-//
-
-import SwiftUI
 import CloudKit
 import Combine
+import SwiftUI
 
 struct TaskView: View {
-
     private let repository = CloudKitTaskRepository()
+    private let householdRepository = CloudKitHouseholdRepository()
 
-    @State private var taskList: (tasks: [CKRecord], failureCount: Int)?
+    @State private var session: TaskListSession?
+    @State private var setupError: String?
+    @State private var setupID = UUID()
 
-    @State private var refreshID = UUID()
-
-    @State private var showAddTask = false
-    @State private var showEditTask = false
-
-    @State private var selectedTask: TaskCardData?
-
-    @State private var selectedSection: SegmentedControl.TaskSection = .toDo
-
-    @State private var previewTasks: [TaskCardData] = [
-
-        TaskCardData(
-            title: "Lavar a louça",
-            date: "13 dez. 2026",
-            icon: "Dish",
-            memberName: "Mirella",
-            memberAvatar: "Avatar5",
-            memberColor: "postItPink",
-            isPriority: true
-        ),
-
-        TaskCardData(
-            title: "Organizar o quarto",
-            date: "14 dez. 2026",
-            icon: "Cleaning",
-            memberName: "Mirella",
-            memberAvatar: "Avatar1",
-            memberColor: "postItBlue",
-            isPriority: false
-        )
-    ]
-
-    private var filteredTasks: [TaskCardData] {
-
-        previewTasks.filter { task in
-
-            switch selectedSection {
-
-            case .toDo:
-                return !task.isCompleted
-
-            case .completed:
-                return task.isCompleted
+    var body: some View {
+        Group {
+            if let session {
+                TaskListContent(session: session, repository: repository)
+            } else if let setupError {
+                ContentUnavailableView {
+                    Label("Tarefas indisponíveis", systemImage: "exclamationmark.circle")
+                } description: {
+                    Text(setupError)
+                } actions: {
+                    Button("Tentar novamente") {
+                        setupID = UUID()
+                    }
+                }
+            } else {
+                ProgressView("Carregando residência…")
+            }
+        }
+        .task(id: setupID) {
+            await loadSession()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
+        ) { _ in
+            if session == nil {
+                setupID = UUID()
             }
         }
     }
+
+    @MainActor
+    private func loadSession() async {
+        setupError = nil
+
+        do {
+            let context = try await repository.householdContext()
+
+            guard let household = try await householdRepository.fetchHousehold(
+                in: context
+            ) else {
+                try Task.checkCancellation()
+                setupError = "Conclua a configuração da residência para ver as tarefas."
+                return
+            }
+
+            let accountID = try await CKContainer.default().userRecordID()
+            let timeZone = try household.timeZone
+            try Task.checkCancellation()
+
+            session = TaskListSession(
+                context: context,
+                householdID: household.id,
+                accountID: accountID,
+                timeZone: timeZone
+            )
+        } catch {
+            guard !Task.isCancelled else { return }
+            setupError = error.localizedDescription
+        }
+    }
+}
+
+private struct TaskListSession {
+    let context: HouseholdContext
+    let householdID: CKRecord.ID
+    let accountID: CKRecord.ID
+    let timeZone: TimeZone
+}
+
+private struct TaskListContent: View {
+    let session: TaskListSession
+    let repository: any TaskRepositoryProtocol
+
+    @State private var model: TaskViewModel
+    @State private var residents: [ResidentProfile] = []
+    @State private var residentsError: String?
+    @State private var selectedSection: SegmentedControl.TaskSection = .toDo
+    @State private var selectedCard: TaskCardData?
+    @State private var showAddTask = false
+    @State private var showEditTask = false
+    @State private var refreshID = UUID()
+
+    private let residentRepository = CloudKitResidentRepository()
+
+    init(session: TaskListSession, repository: any TaskRepositoryProtocol) {
+        self.session = session
+        self.repository = repository
+        _model = State(initialValue: TaskViewModel(
+            repository: repository,
+            currentAccountID: session.accountID,
+            timeZone: session.timeZone
+        ))
+    }
+
+    private var records: [CKRecord] {
+        switch selectedSection {
+        case .toDo:
+            return model.visiblePendingTasks
+        case .completed:
+            return model.visibleCompletedTasks
+        }
+    }
+
     var body: some View {
-
         NavigationStack {
-
             VStack(spacing: 16) {
+                if !residents.isEmpty {
+                    residentFilter
+                }
 
                 SegmentedControl(selection: $selectedSection)
                     .padding(.horizontal, 16)
 
-                ScrollView(showsIndicators: false) {
+                if let error = model.loadError {
+                    Text("Falha ao atualizar as tarefas: \(error.localizedDescription)")
+                        .foregroundStyle(.secondary)
 
+                    Button("Tentar novamente") {
+                        refreshID = UUID()
+                    }
+                }
+
+                if model.failureCount > 0 {
+                    Text("Alguns registros não foram carregados.")
+                        .foregroundStyle(.secondary)
+                }
+
+                if let residentsError {
+                    Text("Falha ao carregar os moradores: \(residentsError)")
+                        .foregroundStyle(.secondary)
+                }
+
+                if model.isLoading && records.isEmpty {
+                    ProgressView()
+                } else if records.isEmpty && model.loadError == nil
+                            && model.failureCount == 0 {
+                    Text(selectedSection == .toDo
+                         ? "Nenhuma tarefa a fazer neste dia."
+                         : "Nenhuma tarefa concluída neste dia.")
+                        .foregroundStyle(.secondary)
+                }
+
+                ScrollView(showsIndicators: false) {
                     TaskGrid(
-                        tasks: filteredTasks,
-                        onTaskTap: { task in
-                            selectedTask = task
-                        }
+                        tasks: records.map(makeCard),
+                        onTaskTap: { selectedCard = $0 }
                     )
                     .padding(.horizontal, 8)
                     .padding(.vertical, 8)
                 }
-
-                Spacer(minLength: 0)
             }
             .navigationTitle("Tarefas")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-
                 AppToolbar(
-                    onNotificacoes: {
-                    },
-                    onAdicionar: {
-                        showAddTask = true
-                    }
+                    onNotificacoes: {},
+                    onAdicionar: { showAddTask = true }
                 )
             }
             .sheet(isPresented: $showAddTask) {
-
-                SheetAddTask()
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
-            }
-            .sheet(item: $selectedTask) { task in
-
-                SheetTaskDetail(
-                    task: task,
-                    onEdit: {
-                        showEditTask = true
-                    },
-                    onComplete: {
-                        toggleTaskCompletion(task)
-                    }
-                )
-                .sheet(isPresented: $showEditTask) {
-
-                    SheetEditTask(
-                        task: task,
-                        onSave: { updatedTask in
-
-                            updateTask(
-                                updatedTask,
-                                originalTask: task
-                            )
-
-                            selectedTask = updatedTask
-                        }
-                    )
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
+                SheetAddTask(repository: repository) {
+                    showAddTask = false
+                    refreshID = UUID()
                 }
-                .presentationDetents([.medium])
+                .environment(\.timeZone, session.timeZone)
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+            }
+            .sheet(item: $selectedCard, onDismiss: { showEditTask = false }) { card in
+                if let task = (model.pendingTasks + model.completedTasks)
+                    .first(where: { $0.recordID == card.id }) {
+                    detail(for: task)
+                } else {
+                    ContentUnavailableView(
+                        "Tarefa indisponível",
+                        systemImage: "checklist",
+                        description: Text("A lista da residência foi atualizada.")
+                    )
+                }
             }
         }
         .onReceive(
-            NotificationCenter.default.publisher(
-                for: .householdDatabaseDidChange
-            )
+            NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
         ) { _ in
             refreshID = UUID()
         }
         .task(id: refreshID) {
-            await reloadTasks()
+            await model.selectDay(.now)
+            guard !Task.isCancelled else { return }
+            await loadResidents()
         }
     }
 
-    private func updateTask(
-        _ updatedTask: TaskCardData,
-        originalTask: TaskCardData
-    ) {
+    private var residentFilter: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                Button("Todos") {
+                    model.selectedResident = nil
+                }
+                .buttonStyle(.bordered)
+                .tint(model.selectedResident == nil ? .accentColor : .secondary)
 
-        guard let index = previewTasks.firstIndex(
-            where: { $0.id == originalTask.id }
-        ) else {
-            return
-        }
-
-        previewTasks[index] = updatedTask
-    }
-
-    private func toggleTaskCompletion(
-        _ task: TaskCardData
-    ) {
-
-        guard let index = previewTasks.firstIndex(
-            where: { $0.id == task.id }
-        ) else {
-            return
-        }
-
-        withAnimation(.easeInOut(duration: 0.25)) {
-
-            previewTasks[index].isCompleted.toggle()
-
-            selectedSection = previewTasks[index].isCompleted
-                ? .completed
-                : .toDo
+                ForEach(residents) { resident in
+                    Button(resident.name) {
+                        model.selectedResident = resident
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(model.selectedResident?.id == resident.id
+                          ? .accentColor : .secondary)
+                }
+            }
+            .padding(.horizontal, 16)
         }
     }
 
+    private func detail(for task: CKRecord) -> some View {
+        let card = makeCard(task)
+        let canManage = model.canManage(task)
+
+        return SheetTaskDetail(
+            task: card,
+            canManage: canManage,
+            isBusy: model.busyTaskIDs.contains(task.recordID),
+            errorMessage: model.mutationError?.localizedDescription,
+            onEdit: { showEditTask = true },
+            onComplete: {
+                Task {
+                    if await model.complete(task) {
+                        selectedCard = nil
+                        selectedSection = .completed
+                    }
+                }
+            }
+        )
+        .sheet(isPresented: $showEditTask) {
+            SheetEditTask(
+                repository: repository,
+                task: task,
+                onSaved: {
+                    showEditTask = false
+                    selectedCard = nil
+                    refreshID = UUID()
+                },
+                onDelete: {
+                    let deleted = await model.delete(task)
+                    if deleted {
+                        showEditTask = false
+                        selectedCard = nil
+                    }
+                    return deleted
+                }
+            )
+            .environment(\.timeZone, session.timeZone)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func makeCard(_ record: CKRecord) -> TaskCardData {
+        let author = HouseholdTaskIdentity.authorAccountName(
+            of: record,
+            currentAccountID: session.accountID
+        )
+        let resident = residents.first { $0.accountRecordName == author }
+
+        let dateStyle = Date.FormatStyle()
+            .day()
+            .month(.abbreviated)
+            .year()
+            .locale(Locale(identifier: "pt_BR"))
+
+        var householdDateStyle = dateStyle
+        householdDateStyle.timeZone = session.timeZone
+
+        return TaskCardData(
+            id: record.recordID,
+            title: record["title"] as? String ?? "Tarefa",
+            date: model.selectedDay.formatted(householdDateStyle),
+            icon: record["iconKey"] as? String ?? "Dish",
+            memberName: resident?.name ?? "Morador",
+            memberAvatar: resident?.avatar ?? "Avatar1",
+            memberColor: resident?.color ?? "postItBlue",
+            isPriority: (record["priority"] as? NSNumber)?.boolValue ?? false,
+            isCompleted: model.completedTasks.contains {
+                $0.recordID == record.recordID
+            }
+        )
+    }
 
     @MainActor
-    private func reloadTasks() async {
-
+    private func loadResidents() async {
         do {
-
-            let result = try await repository.listTasks()
-
+            let result = try await residentRepository.fetchAllResidents(
+                householdID: session.householdID,
+                in: session.context
+            )
             try Task.checkCancellation()
 
-            taskList = result
-
-        } catch {
-
-            guard !Task.isCancelled else {
-                return
+            residents = result.sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
 
-            print("Failed to load household tasks: ", error)
+            if let selected = model.selectedResident {
+                model.selectedResident = residents.first { $0.id == selected.id }
+            }
+
+            residentsError = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            residentsError = error.localizedDescription
         }
     }
 }

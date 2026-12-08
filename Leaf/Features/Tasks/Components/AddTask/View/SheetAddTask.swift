@@ -6,30 +6,64 @@
 //
 
 import SwiftUI
+import CloudKit
 
 struct SheetAddTask: View {
 
     @Environment(\.dismiss) private var dismiss
 
-    @State private var taskTitle = ""
-    @State private var isScheduled = false
-    @State private var scheduledDate = Date()
-    @State private var isPriority = false
-    @State private var repeatsTask = false
-    @State private var selectedDays: Set<Int> = []
+    @State private var editor: TaskEditorViewModel
+    @State private var repeatsTask: Bool
+    @State private var confirmDelete = false
+    @State private var isDeleting = false
+    @State private var deleteFailed = false
+
+    private let isEditing: Bool
+    private let onSaved: () -> Void
+    private let onDelete: (() async -> Bool)?
 
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
+    private let weekdayValues: [WeekDay] = [
+        .monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday
+    ]
 
-    private let minTitleLength = 3
-    private let maxTitleLength = 50
-
-    private var trimmedTitle: String {
-        taskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    init(
+        repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
+        task: CKRecord? = nil,
+        onDelete: (() async -> Bool)? = nil,
+        onSaved: @escaping () -> Void = {}
+    ) {
+        let model = TaskEditorViewModel(repository: repository, task: task)
+        _editor = State(initialValue: model)
+        _repeatsTask = State(initialValue: !model.repeatDays.isEmpty)
+        self.isEditing = task != nil
+        self.onDelete = onDelete
+        self.onSaved = onSaved
     }
 
     private var isTitleInvalid: Bool {
-        trimmedTitle.count < minTitleLength ||
-        trimmedTitle.count > maxTitleLength
+        let count = editor.title.trimmingCharacters(in: .whitespacesAndNewlines).count
+        return !(3...50).contains(count)
+    }
+
+    private var isScheduled: Bool {
+        editor.scheduledDate != nil
+    }
+
+    private var scheduleBinding: Binding<Bool> {
+        Binding(
+            get: { editor.scheduledDate != nil },
+            set: { enabled in
+                editor.scheduledDate = enabled ? (editor.scheduledDate ?? .now) : nil
+            }
+        )
+    }
+
+    private var dateBinding: Binding<Date> {
+        Binding(
+            get: { editor.scheduledDate ?? .now },
+            set: { editor.scheduledDate = $0 }
+        )
     }
 
     var body: some View {
@@ -37,7 +71,7 @@ struct SheetAddTask: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     TaskTextField(
-                        text: $taskTitle,
+                        text: $editor.title,
                         placeholder: "Título"
                     )
 
@@ -45,6 +79,48 @@ struct SheetAddTask: View {
                     schedulingSection
                     recurrenceSection
                     prioritySection
+                    
+                    if let error = editor.saveError {
+                        Text(error.localizedDescription)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    if let onDelete {
+                        Button("Deletar tarefa", role: .destructive) {
+                            confirmDelete = true
+                        }
+                        .disabled(editor.isSaving || isDeleting)
+                        .confirmationDialog(
+                            "Deletar esta tarefa?",
+                            isPresented: $confirmDelete,
+                            titleVisibility: .visible
+                        ) {
+                            Button("Deletar", role: .destructive) {
+                                guard !isDeleting, !editor.isSaving else { return }
+
+                                isDeleting = true
+                                deleteFailed = false
+
+                                Task {
+                                    let deleted = await onDelete()
+                                    isDeleting = false
+
+                                    if !deleted {
+                                        deleteFailed = true
+                                    }
+                                }
+                            }
+
+                            Button("Cancelar", role: .cancel) {}
+                        }
+                    }
+
+                    if deleteFailed {
+                        Text("Não foi possível excluir a tarefa.")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16)
@@ -55,29 +131,48 @@ struct SheetAddTask: View {
                 SheetsToolbar(
                     onConfirm: { saveTask() },
                     onClose: { dismiss() },
-                    title: "Nova Tarefa",
-                    isConfirmDisabled: isTitleInvalid
+                    title: isEditing ? "Editar Tarefa" : "Nova Tarefa",
+                    isConfirmDisabled: isTitleInvalid || !editor.canSave || isDeleting || (repeatsTask && editor.repeatDays.isEmpty)
                 )
             }
         }
     }
 
     private var iconSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let options = [
+            ("Varrer", "Sweeping"),
+            ("Louça", "Dish"),
+            ("Roupa", "Laundry"),
+            ("Limpeza", "Cleaning"),
+            ("Tirar pó", "Dusting"),
+            ("Cozinhar", "Cooking"),
+            ("Pet", "Pet"),
+            ("Lixo", "Trash")
+        ]
+
+        return VStack(alignment: .leading, spacing: 10) {
             sectionTitle("Ícone da Tarefa")
 
-            RoundedRectangle(cornerRadius: 26)
-                .fill(Color(.systemGray6))
-                .frame(height: 188)
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible()), count: 4),
+                spacing: 8
+            ) {
+                ForEach(options, id: \.1) { option in
+                    Button(option.0) {
+                        editor.iconKey = option.1
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(editor.iconKey == option.1 ? .accentColor : .secondary)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var schedulingSection: some View {
         VStack(spacing: 10) {
             OptionToggle(
                 text: "Agendar Tarefa",
-                isOn: $isScheduled
+                isOn: scheduleBinding
             )
 
             if isScheduled {
@@ -92,7 +187,7 @@ struct SheetAddTask: View {
 
                     DatePicker(
                         "",
-                        selection: $scheduledDate,
+                        selection: dateBinding,
                         displayedComponents: .date
                     )
                     .labelsHidden()
@@ -102,7 +197,7 @@ struct SheetAddTask: View {
 
                     DatePicker(
                         "",
-                        selection: $scheduledDate,
+                        selection: dateBinding,
                         displayedComponents: .hourAndMinute
                     )
                     .labelsHidden()
@@ -127,7 +222,15 @@ struct SheetAddTask: View {
             VStack(spacing: 10) {
                 OptionToggle(
                     text: "Repetir Tarefa",
-                    isOn: $repeatsTask
+                    isOn: Binding(
+                        get: { repeatsTask },
+                        set: { enabled in
+                            repeatsTask = enabled
+                            if !enabled {
+                                editor.repeatDays.removeAll()
+                            }
+                        }
+                    )
                 )
 
                 if repeatsTask {
@@ -153,11 +256,13 @@ struct SheetAddTask: View {
     private var weekdaySelector: some View {
         HStack(spacing: 4) {
             ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
+                let weekday = weekdayValues[index]
+
                 Button {
-                    if selectedDays.contains(index) {
-                        selectedDays.remove(index)
+                    if editor.repeatDays.contains(weekday) {
+                        editor.repeatDays.remove(weekday)
                     } else {
-                        selectedDays.insert(index)
+                        editor.repeatDays.insert(weekday)
                     }
                 } label: {
                     Text(day)
@@ -167,9 +272,9 @@ struct SheetAddTask: View {
                         .background {
                             Circle()
                                 .fill(
-                                    selectedDays.contains(index)
+                                    editor.repeatDays.contains(weekday)
                                     ? Color("AccentColor")
-                                    : Color(.systemGray4)
+                                    : Color.gray.opacity(0.3)
                                 )
                         }
                 }
@@ -186,7 +291,7 @@ struct SheetAddTask: View {
 
             OptionToggle(
                 text: "Tarefa prioritária",
-                isOn: $isPriority
+                isOn: $editor.isPriority
             )
             .toggleContainerStyle()
         }
@@ -200,16 +305,14 @@ struct SheetAddTask: View {
     }
 
     private func saveTask() {
-        guard !isTitleInvalid else { return }
+        guard !isTitleInvalid, !isDeleting else { return }
 
-        print("Título: \(trimmedTitle)")
-        print("Agendada: \(isScheduled)")
-        print("Data: \(scheduledDate)")
-        print("Prioridade: \(isPriority)")
-        print("Recorrência: \(repeatsTask)")
-        print("Dias selecionados: \(selectedDays.sorted())")
-
-        dismiss()
+        Task {
+            if await editor.save() {
+                onSaved()
+                dismiss()
+            }
+        }
     }
 }
 
