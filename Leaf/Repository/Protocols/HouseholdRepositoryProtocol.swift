@@ -19,6 +19,9 @@ enum HouseholdRepositoryError: Error, Equatable, Sendable {
     case corruptedRecord(field: String)
     case recordNotFound(CKRecord.ID)
     case saveConflict(CKRecord.ID)
+    case permissionFailure
+    case zoneDeleted
+    case rateLimited(retryAfterSeconds: TimeInterval?)
     case networkUnavailable
     case notAuthenticated
     case cloudKit(CKError.Code)
@@ -26,18 +29,12 @@ enum HouseholdRepositoryError: Error, Equatable, Sendable {
 }
 
 protocol HouseholdRepositoryProtocol: Sendable {
-    
-    func currentResidentRecordID(in context: HouseholdContext) async throws -> CKRecord.ID
-    
-    func getOrCreateHousehold (name: String, timeZone: TimeZone, adminResidentID: CKRecord.ID, in context: HouseholdContext) async throws -> HouseholdInfo
-    
-    func getOrCreateCurrentResident (draft: ResidentDraft, householdID: CKRecord.ID, in context: HouseholdContext) async throws -> ResidentProfile
-    
-    func fetchCurrentResident (in context: HouseholdContext) async throws -> ResidentProfile?
-    
-    func updateCurrentResident (draft: ResidentDraft, in context: HouseholdContext) async throws -> ResidentProfile
-    
-    func fetchResidents(householdID: CKRecord.ID, cursor: CKQueryOperation.Cursor?, limit: Int?, in context: HouseholdContext) async throws -> ResidentPage
-    
-}
 
+    func getOrCreateHousehold(
+        name: String,
+        timeZone: TimeZone,
+        adminResidentID: CKRecord.ID,
+        in context: HouseholdContext
+    ) async throws -> HouseholdInfo
+
+}
