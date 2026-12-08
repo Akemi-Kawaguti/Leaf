@@ -82,22 +82,5 @@ struct OnBoardingView: View {
 /* QUANDO FOR USAR, AI SIM ATRIBUI ICONE E COR
  @State private var trigger = false
 
- NavigationStack {
-     VStack(spacing: 24) {
-         OnBoardingView(trigger: $trigger) {
-             OnBoardingItem(symbol: "suit.heart.fill", background: .red)
-             OnBoardingItem(symbol: "bed.double", background: .indigo)
-             OnBoardingItem(symbol: "figure.walk", background: .orange)
-             OnBoardingItem(symbol: "brain.head.profile", background: .cyan)
-             OnBoardingItem(symbol: "ear", background: .green)
-             OnBoardingItem(symbol: "figure", background: .purple)
-             OnBoardingItem(symbol: "apple.logo", background: .blue)
-         }
-
-         Button("Trigger Effect") {
-             trigger.toggle()
-         }
-         .buttonStyle(.borderedProminent)
-     }
- }
+ 
  */
