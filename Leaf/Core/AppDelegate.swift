@@ -12,6 +12,7 @@ import CloudKit
 /// Configures household change notifications and connects new scenes to the delegate that handles CloudKit invitations.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     
+    /// The repository used to register household subscriptions.
     private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
     
     /// Assigns the Leaf scene delegate to a connecting scene session.

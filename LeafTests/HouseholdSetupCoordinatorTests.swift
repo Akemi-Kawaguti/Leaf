@@ -16,7 +16,10 @@ import Foundation
 @MainActor
 private final class FakeHouseholdRepository: HouseholdRepositoryProtocol {
     func removeResident(_ resident: Leaf.ResidentProfile, from household: Leaf.HouseholdInfo, in context: Leaf.HouseholdContext) async throws {
-        <#code#>
+<<<<<<< Updated upstream
+        
+=======
+>>>>>>> Stashed changes
     }
     
     private(set) var stored: HouseholdInfo?

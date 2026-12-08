@@ -9,18 +9,89 @@ import SwiftUI
 
 struct AppRootView: View {
     
-    @AppStorage("hasFinishedOnboarding") private var hasFinishedOnboarding = false
-    
+    @State private var inbox = HouseholdInvitationInbox.shared
     @State private var selectedTab: MainTab = .home
+    @State private var showsMain = false
+    @State private var flowID = UUID()
+    
+    @State private var invitationError: String?
+    @State private var retryID = UUID()
+    
+    private let repository = CloudKitTaskRepository()
+    
+    private struct AcceptanceID: Hashable {
+        let invitationID: UUID?
+        let retryID: UUID
+    }
     
     var body: some View {
-        if hasFinishedOnboarding {
-            MainTabView(selectedTab: $selectedTab)
-        } else {
-            OnboardingFlowView(onFinish: {
-                selectedTab = .tasks
-                hasFinishedOnboarding = true
-            })
+        Group {
+            if inbox.pending != nil {
+                if let invitationError {
+                    ContentUnavailableView {
+                        Label("Não foi possível entrar na residência",
+                              systemImage: "person.2.slash")
+                    } description: {
+                        Text(invitationError)
+                    } actions: {
+                        Button("Tentar novamente") {
+                            self.invitationError = nil
+                            retryID = UUID()
+                        }
+                        
+                        Button("Voltar", role: .cancel) {
+                            if let invitation = inbox.pending {
+                                inbox.clear(id: invitation.id)
+                            }
+                            self.invitationError = nil
+                        }
+                    }
+                } else {
+                    ProgressView("Aceitando convite…")
+                }
+            } else if showsMain {
+                MainTabView(selectedTab: $selectedTab)
+            } else {
+                OnboardingFlowView { tab in
+                    selectedTab = tab
+                    showsMain = true
+                }
+                .id(flowID)
+            }
+        }
+        .task(id: AcceptanceID(
+            invitationID: inbox.pending?.id,
+            retryID: retryID
+        )) {
+            guard let invitation = inbox.pending else { return }
+            await accept(invitation)
+        }
+    }
+    
+    @MainActor
+    private func accept(_ invitation: HouseholdInvitationInbox.Invitation) async {
+        invitationError = nil
+        
+        do {
+            try await repository.acceptHouseholdInvitation(invitation.metadata)
+            try Task.checkCancellation()
+            
+            guard inbox.pending?.id == invitation.id else { return }
+            
+            showsMain = false
+            flowID = UUID()
+            inbox.clear(id: invitation.id)
+            
+            NotificationCenter.default.post(
+                name: .householdDatabaseDidChange,
+                object: nil
+            )
+        } catch {
+            guard !Task.isCancelled, inbox.pending?.id == invitation.id else {
+                return
+            }
+            
+            invitationError = error.localizedDescription
         }
     }
 }
