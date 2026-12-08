@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 
 private enum OnboardingRoute: Hashable {
+    case onboarding2
     case createProfile
     case addMembers
 }
@@ -35,9 +36,13 @@ struct OnboardingFlowView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            WelcomeView(onCreateProfile: { path.append(.createProfile) })
+            WelcomeView(onOnboarding2: { path.append(.onboarding2) })
                 .navigationDestination(for: OnboardingRoute.self) { route in
                     switch route {
+                    case .onboarding2:
+                        Onboarding2(onCreateProfile: {
+                            path.append(.createProfile)
+                        })
                     case .createProfile:
                         CreateProfileView(draftStore: draftStore) { name, face in
                             handleProfileCreated(name: name, face: face)

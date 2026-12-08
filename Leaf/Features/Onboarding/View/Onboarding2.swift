@@ -9,6 +9,8 @@ import SwiftUI
 
 struct Onboarding2: View {
     
+    let onCreateProfile: () -> Void
+    
     @State private var trigger = false
     
     var body: some View {
@@ -52,6 +54,7 @@ struct Onboarding2: View {
                     Spacer()
                     
                     ComponentButton(textButton: "O que o app faz?") {
+                        onCreateProfile()
                     }
                 }
             }
@@ -61,5 +64,5 @@ struct Onboarding2: View {
 }
 
 #Preview {
-    Onboarding2()
+    Onboarding2(onCreateProfile: {})
 }
