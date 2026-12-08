@@ -2,14 +2,6 @@
 //  CloudKitResidentRepository.swift
 //  Leaf
 //
-//  Created by Tais Akemi on 2026/12/08.
-//
-
-
-//
-//  CloudKitResidentRepository.swift
-//  Leaf
-//
 //  Created by Tais Akemi Kawaguti on 07/12/26.
 //
 
@@ -33,7 +25,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
     func currentResidentRecordID(
         in context: HouseholdContext
     ) async throws -> CKRecord.ID {
-        try await performCloudKitOperation {
+        try await CloudKitSupport.performCloudKitOperation {
             let currentAccountID = try await container.userRecordID()
             return Self.residentRecordID(
                 forAccountRecordName: currentAccountID.recordName,
@@ -47,14 +39,14 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         householdID: CKRecord.ID,
         in context: HouseholdContext
     ) async throws -> ResidentProfile {
-        try Self.validateZoneMatch(
+        try CloudKitSupport.validateZoneMatch(
             recordID: householdID,
             context: context
         )
 
         var residentRecordID: CKRecord.ID?
 
-        return try await performCloudKitOperation(recordID: residentRecordID) {
+        return try await CloudKitSupport.performCloudKitOperation(recordID: residentRecordID) {
             let currentAccountID = try await container.userRecordID()
             let accountRecordName = currentAccountID.recordName
             let targetID = Self.residentRecordID(
@@ -63,7 +55,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
             )
             residentRecordID = targetID
 
-            if let existingRecord = try await fetchExistingRecord(
+            if let existingRecord = try await CloudKitSupport.fetchExistingRecord(
                 withID: targetID,
                 in: context.database
             ) {
@@ -100,11 +92,11 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
     ) async throws -> ResidentProfile? {
         var residentRecordID: CKRecord.ID?
 
-        return try await performCloudKitOperation(recordID: residentRecordID) {
+        return try await CloudKitSupport.performCloudKitOperation(recordID: residentRecordID) {
             let targetID = try await currentResidentRecordID(in: context)
             residentRecordID = targetID
 
-            guard let existingRecord = try await fetchExistingRecord(
+            guard let existingRecord = try await CloudKitSupport.fetchExistingRecord(
                 withID: targetID,
                 in: context.database
             ) else {
@@ -121,7 +113,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
     ) async throws -> ResidentProfile {
         var residentRecordID: CKRecord.ID?
 
-        return try await performCloudKitOperation(recordID: residentRecordID) {
+        return try await CloudKitSupport.performCloudKitOperation(recordID: residentRecordID) {
             let targetID = try await currentResidentRecordID(in: context)
             residentRecordID = targetID
 
@@ -143,7 +135,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         limit: Int?,
         in context: HouseholdContext
     ) async throws -> ResidentPage {
-        try Self.validateZoneMatch(
+        try CloudKitSupport.validateZoneMatch(
             recordID: householdID,
             context: context
         )
@@ -155,7 +147,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
             pageLimit = CKQueryOperation.maximumResults
         }
 
-        return try await performCloudKitOperation {
+        return try await CloudKitSupport.performCloudKitOperation {
             let rawResults: (
                 matchResults: [(CKRecord.ID, Result<CKRecord, Error>)],
                 queryCursor: CKQueryOperation.Cursor?
@@ -221,31 +213,6 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     // MARK: - Private Helpers
 
-    private func performCloudKitOperation<T>(
-        recordID: @autoclosure () -> CKRecord.ID? = nil,
-        operation: () async throws -> T
-    ) async throws -> T {
-        do {
-            return try await operation()
-        } catch let error as HouseholdRepositoryError {
-            throw error
-        } catch let ckError as CKError {
-            throw Self.mapError(ckError, recordID: recordID())
-        }
-    }
-
-    private static func validateZoneMatch(
-        recordID: CKRecord.ID,
-        context: HouseholdContext
-    ) throws {
-        guard recordID.zoneID == context.zoneID else {
-            throw HouseholdRepositoryError.zoneMismatch(
-                expected: context.zoneID,
-                actual: recordID.zoneID
-            )
-        }
-    }
-
     private static func validateDraftForCreation(
         _ draft: ResidentDraft
     ) throws -> (name: String, color: String, avatar: String) {
@@ -310,47 +277,6 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         )
     }
 
-    private func fetchExistingRecord(
-        withID recordID: CKRecord.ID,
-        in database: CKDatabase
-    ) async throws -> CKRecord? {
-        do {
-            return try await database.record(for: recordID)
-        } catch let ckError as CKError where ckError.code == .unknownItem {
-            return nil
-        }
-    }
-
-    private static func mapError(
-        _ ckError: CKError,
-        recordID: CKRecord.ID? = nil
-    ) -> HouseholdRepositoryError {
-        switch ckError.code {
-        case .networkUnavailable, .networkFailure:
-            return .networkUnavailable
-        case .notAuthenticated:
-            return .notAuthenticated
-        case .permissionFailure:
-            return .permissionFailure
-        case .zoneNotFound, .userDeletedZone:
-            return .zoneDeleted
-        case .requestRateLimited, .serviceUnavailable, .zoneBusy:
-            return .rateLimited(retryAfterSeconds: ckError.retryAfterSeconds)
-        case .unknownItem:
-            if let recordID {
-                return .recordNotFound(recordID)
-            }
-            return .cloudKit(ckError.code)
-        case .serverRecordChanged:
-            if let recordID {
-                return .saveConflict(recordID)
-            }
-            return .cloudKit(ckError.code)
-        default:
-            return .cloudKit(ckError.code)
-        }
-    }
-
     private static func makeResidentProfile(from record: CKRecord) throws -> ResidentProfile {
         guard record.recordType == "Resident" else {
             throw HouseholdRepositoryError.invalidRecordType(
@@ -392,4 +318,5 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
             householdID: householdRef.recordID
         )
     }
+
 }

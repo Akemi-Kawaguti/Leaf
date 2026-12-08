@@ -7,28 +7,16 @@
 
 import Foundation
 import CloudKit
-import os
 
 struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
 
-    private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "Leaf",
-        category: "CloudKitHouseholdRepository"
-    )
-
-    private let container: CKContainer
     private let residentRepository: any ResidentRepositoryProtocol
 
-    init(
-        container: CKContainer = .default(),
-        residentRepository: any ResidentRepositoryProtocol
-    ) {
-        self.container = container
+    init(residentRepository: any ResidentRepositoryProtocol) {
         self.residentRepository = residentRepository
     }
 
     init(container: CKContainer = .default()) {
-        self.container = container
         self.residentRepository = CloudKitResidentRepository(container: container)
     }
 
@@ -38,7 +26,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         adminResidentID: CKRecord.ID,
         in context: HouseholdContext
     ) async throws -> HouseholdInfo {
-        try Self.validateZoneMatch(
+        try CloudKitSupport.validateZoneMatch(
             recordID: adminResidentID,
             context: context
         )
@@ -51,7 +39,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
 
         let householdRecordID = Self.householdRecordID(in: context.zoneID)
 
-        return try await performCloudKitOperation(recordID: householdRecordID) {
+        return try await CloudKitSupport.performCloudKitOperation(recordID: householdRecordID) {
             let expectedAdminID = try await residentRepository.currentResidentRecordID(in: context)
             guard adminResidentID == expectedAdminID else {
                 throw HouseholdRepositoryError.adminResidentMismatch(
@@ -60,7 +48,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                 )
             }
 
-            if let existingRecord = try await fetchExistingRecord(
+            if let existingRecord = try await CloudKitSupport.fetchExistingRecord(
                 withID: householdRecordID,
                 in: context.database
             ) {
@@ -91,31 +79,6 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
 
     // MARK: - Private Helpers
 
-    private func performCloudKitOperation<T>(
-        recordID: @autoclosure () -> CKRecord.ID? = nil,
-        operation: () async throws -> T
-    ) async throws -> T {
-        do {
-            return try await operation()
-        } catch let error as HouseholdRepositoryError {
-            throw error
-        } catch let ckError as CKError {
-            throw Self.mapError(ckError, recordID: recordID())
-        }
-    }
-
-    private static func validateZoneMatch(
-        recordID: CKRecord.ID,
-        context: HouseholdContext
-    ) throws {
-        guard recordID.zoneID == context.zoneID else {
-            throw HouseholdRepositoryError.zoneMismatch(
-                expected: context.zoneID,
-                actual: recordID.zoneID
-            )
-        }
-    }
-
     private static func validateZoneOwnership(
         context: HouseholdContext
     ) throws {
@@ -133,47 +96,6 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             recordName: "household",
             zoneID: zoneID
         )
-    }
-
-    private func fetchExistingRecord(
-        withID recordID: CKRecord.ID,
-        in database: CKDatabase
-    ) async throws -> CKRecord? {
-        do {
-            return try await database.record(for: recordID)
-        } catch let ckError as CKError where ckError.code == .unknownItem {
-            return nil
-        }
-    }
-
-    private static func mapError(
-        _ ckError: CKError,
-        recordID: CKRecord.ID? = nil
-    ) -> HouseholdRepositoryError {
-        switch ckError.code {
-        case .networkUnavailable, .networkFailure:
-            return .networkUnavailable
-        case .notAuthenticated:
-            return .notAuthenticated
-        case .permissionFailure:
-            return .permissionFailure
-        case .zoneNotFound, .userDeletedZone:
-            return .zoneDeleted
-        case .requestRateLimited, .serviceUnavailable, .zoneBusy:
-            return .rateLimited(retryAfterSeconds: ckError.retryAfterSeconds)
-        case .unknownItem:
-            if let recordID {
-                return .recordNotFound(recordID)
-            }
-            return .cloudKit(ckError.code)
-        case .serverRecordChanged:
-            if let recordID {
-                return .saveConflict(recordID)
-            }
-            return .cloudKit(ckError.code)
-        default:
-            return .cloudKit(ckError.code)
-        }
     }
 
     private static func makeHouseholdInfo(from record: CKRecord) throws -> HouseholdInfo {
@@ -214,4 +136,5 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             timeZoneIdentifier: timeZoneIdentifier
         )
     }
+
 }
