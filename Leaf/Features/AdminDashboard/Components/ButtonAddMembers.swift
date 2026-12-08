@@ -35,7 +35,6 @@ struct ButtonAddMembers: View {
 #Preview {
     ButtonAddMembers(action: {})
         .padding()
-        .background(Color("appBg"))
 }
 
 
