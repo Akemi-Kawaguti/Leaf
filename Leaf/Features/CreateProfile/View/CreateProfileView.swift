@@ -44,43 +44,53 @@ struct CreateProfileView: View {
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 12)
+            .background(Color("appBg"))
+            .zIndex(1)
 
-            ProfilePhoto(imageName: selectedFace.assetName)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 28)
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
 
-            VStack(alignment: .leading, spacing: 20) {
+                    ProfilePhoto(imageName: selectedFace.assetName)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
 
-                Text("Escolha uma carinha")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.primary)
+                    VStack(alignment: .leading, spacing: 20) {
 
-                FaceOptions(selectedFace: $selectedFace)
-            }
-            .padding(.top, 38)
+                        Text("Escolha uma carinha")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.primary)
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Nome")
-                    .font(.custom("RedondPro-Bold", size: 16))
-                    .foregroundStyle(.primary)
+                        FaceOptions(selectedFace: $selectedFace)
+                    }
+                    .padding(.top, 38)
 
-                TextField(
-                    "",
-                    text: $name,
-                    prompt: Text("Seu nome")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Nome")
+                            .font(.custom("RedondPro-Bold", size: 16))
+                            .foregroundStyle(.primary)
+
+                        TextField(
+                            "",
+                            text: $name,
+                            prompt: Text("Seu nome")
+                                .font(.custom("RedondPro-Regular", size: 15))
+                                .foregroundStyle(Color.gray.opacity(0.6))
+                        )
                         .font(.custom("RedondPro-Regular", size: 15))
-                        .foregroundStyle(Color.gray.opacity(0.6))
-                )
-                .font(.custom("RedondPro-Regular", size: 15))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 16)
-                .frame(height: 52)
-                .background(Color("BgLabel"))
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .frame(height: 52)
+                        .background(Color("BgLabel"))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                    }
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                }
             }
-            .padding(.top, 12)
-
-            Spacer(minLength: 20)
+            .clipped()
+            .scrollDismissesKeyboard(.interactively)
 
             ComponentButton(
                 textButton: "Adicionar membros"
@@ -90,6 +100,9 @@ struct CreateProfileView: View {
             .disabled(trimmedName.isEmpty)
             .opacity(trimmedName.isEmpty ? 0.5 : 1.0)
             .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+            .background(Color("appBg"))
+            .zIndex(1)
 
         }
         .padding(.horizontal, 16)
