@@ -8,9 +8,11 @@
 
 import SwiftUI
 
+/// A large preview of the chosen avatar on a circular background.
 struct ProfilePhoto: View {
     @Environment(\.colorScheme) private var colorScheme
 
+    /// The name of the avatar image asset.
     var imageName: String = "Avatar1"
 
     private var avatarBackground: Color {

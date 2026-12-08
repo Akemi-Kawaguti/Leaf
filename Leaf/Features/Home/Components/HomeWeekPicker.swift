@@ -7,11 +7,18 @@
 
 import SwiftUI
 
+/// A week strip that lets the user pick a day, with buttons to move between weeks.
+///
+/// Labels use the `pt_BR` locale, and the week starts on Sunday.
 struct HomeWeekPicker: View {
+    /// The day currently selected. The strip shows the week that contains it.
     let selectedDay: Date
+    /// The household time zone, used to compute days and weeks.
     let timeZone: TimeZone
+    /// Called with the new day when the user picks a day or moves to another week.
     let onSelect: (Date) -> Void
 
+    /// A Gregorian calendar in Portuguese, in the household time zone, starting on Sunday.
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "pt_BR")
@@ -20,6 +27,7 @@ struct HomeWeekPicker: View {
         return calendar
     }
 
+    /// The seven days of the week that contains ``selectedDay``.
     private var daysOfWeek: [Date] {
         guard let week = calendar.dateInterval(
             of: .weekOfYear,
@@ -33,6 +41,7 @@ struct HomeWeekPicker: View {
         }
     }
 
+    /// Formats a date with a localized date format template, such as `"EEE"` or `"dd"`.
     private func label(for date: Date, template: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = calendar.locale
@@ -42,6 +51,7 @@ struct HomeWeekPicker: View {
         return formatter.string(from: date)
     }
 
+    /// Selects the same weekday `offset` weeks before or after the selected day.
     private func moveWeek(by offset: Int) {
         if let day = calendar.date(
             byAdding: .weekOfYear,

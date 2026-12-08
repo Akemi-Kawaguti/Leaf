@@ -7,6 +7,10 @@
 
 import Foundation
 
+/// The avatar illustrations a resident can choose.
+///
+/// The raw value is the name of the image asset and is the value stored in
+/// ``ResidentProfile/avatar``.
 enum Face: String, CaseIterable, Identifiable {
     case avatar1 = "Avatar1"
     case avatar2 = "Avatar2"
@@ -39,6 +43,8 @@ enum Face: String, CaseIterable, Identifiable {
     case avatar29 = "Avatar29"
     case avatar30 = "Avatar30"
 
+    /// The raw value, which identifies the avatar.
     var id: String { rawValue }
+    /// The name of the image asset of the avatar.
     var assetName: String { rawValue }
 }

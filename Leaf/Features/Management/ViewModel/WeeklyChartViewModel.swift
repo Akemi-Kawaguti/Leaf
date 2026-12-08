@@ -16,14 +16,18 @@ import Observation
 @Observable
 final class WeeklyChartViewModel {
 
+    /// The bars of the week, one per day.
     private(set) var bars: [WeeklyTaskBar] = []
+    /// The date under the user's finger on the chart, or `nil` when nothing is selected.
     var rawSelectedDate: Date?
 
+    /// The household time zone.
     let timeZone: TimeZone
     /// ISO 8601 calendar in the household time zone. The chart uses it too.
     let calendar: Calendar
     private var animationTask: Task<Void, Never>?
 
+    /// Creates a view model for the given household time zone.
     init(timeZone: TimeZone) {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = timeZone
@@ -34,6 +38,7 @@ final class WeeklyChartViewModel {
 
     // MARK: - Derived values
 
+    /// The bar of the selected day, if any.
     var selectedBar: WeeklyTaskBar? {
         guard let rawSelectedDate else { return nil }
 
@@ -46,10 +51,12 @@ final class WeeklyChartViewModel {
         return max(3, Int((Double(highest) / 3).rounded(.up)) * 3)
     }
 
+    /// The values marked on the Y axis, in steps of 3.
     var yAxisValues: [Int] {
         Array(stride(from: 0, through: yMax, by: 3))
     }
 
+    /// Whether any day of the week has tasks.
     var hasTasks: Bool {
         bars.contains { $0.total > 0 }
     }
@@ -78,6 +85,7 @@ final class WeeklyChartViewModel {
 
     // MARK: - Animation
 
+    /// Raises the bars that are not animated yet, one after another, 50 milliseconds apart.
     private func animateBars() {
         animationTask?.cancel()
 

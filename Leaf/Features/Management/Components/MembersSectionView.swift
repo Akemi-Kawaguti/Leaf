@@ -9,7 +9,9 @@ import SwiftUI
 
 /// "Membros": the household avatars and, for the administrator, the "…" menu.
 struct MembersSectionView: View {
+    /// The members and the removal mode.
     let viewModel: MembersViewModel
+    /// Called when the administrator chooses to add members.
     let onAddMembers: () -> Void
 
     var body: some View {
@@ -56,7 +58,8 @@ struct MembersSectionView: View {
             }
         }
     }
-
+    
+    /// The administrator's menu, with options to add and remove members.
     private var menu: some View {
         Menu {
             Button("Adicionar membros", systemImage: "plus", action: onAddMembers)
@@ -70,7 +73,8 @@ struct MembersSectionView: View {
                 .accessibilityLabel("Opções de membros")
         }
     }
-
+    
+    /// The hint shown during the removal mode, with a button to end it.
     private var removalBanner: some View {
         HStack {
             Text("Toque em um membro para removê-lo.")

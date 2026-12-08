@@ -9,7 +9,9 @@ import SwiftUI
 
 /// Card "Tarefas concluídas essa semana".
 struct WeeklyTasksCard: View {
+    /// The data of the chart.
     let chart: WeeklyChartViewModel
+    /// The color of the chart and its legend.
     let color: Color
 
     var body: some View {
@@ -29,6 +31,7 @@ struct WeeklyTasksCard: View {
         .background(.background, in: .rect(cornerRadius: 16))
     }
 
+    /// One legend item: a colored dot and a title.
     private func legend(color: Color, title: String) -> some View {
         HStack(spacing: 6) {
             Circle()

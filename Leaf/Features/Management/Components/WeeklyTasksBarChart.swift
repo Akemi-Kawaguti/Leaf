@@ -10,7 +10,9 @@ import Charts
 
 /// Total tasks (light bar) and completed tasks (solid bar) for each day of the week.
 struct WeeklyTasksBarChart: View {
+    /// The bars, the selection and the axes of the chart.
     let viewModel: WeeklyChartViewModel
+    /// The color of the bars.
     let color: Color
 
     var body: some View {
@@ -72,6 +74,7 @@ struct WeeklyTasksBarChart: View {
         .frame(height: 220)
     }
 
+    /// The opacity of a bar: hidden until animated, and dimmed when another day is selected.
     private func opacity(for bar: WeeklyTaskBar) -> Double {
         guard bar.isAnimated else { return 0 }
         guard viewModel.rawSelectedDate != nil else { return 1 }

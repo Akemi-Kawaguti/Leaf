@@ -9,7 +9,9 @@ import SwiftUI
 
 /// Card "Tarefas por membro": one colored progress bar per resident.
 struct MemberProgressCard: View {
+    /// The progress of each resident.
     let progress: [ResidentWeeklyProgress]
+    /// The current user, whose row is labeled "Você".
     let currentResidentID: ResidentProfile.ID
 
     var body: some View {
@@ -25,7 +27,8 @@ struct MemberProgressCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background, in: .rect(cornerRadius: 16))
     }
-
+    
+    /// One row: the name, the completed and total counts, and a progress bar.
     private func row(for item: ResidentWeeklyProgress) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {

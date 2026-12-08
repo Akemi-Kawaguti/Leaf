@@ -11,6 +11,7 @@ import CloudKit
 /// "Gestão" tab. Loads the household session, then shows members and reports.
 struct ManagementView: View {
 
+    /// Where loading the household session stands.
     @State private var state: ManagementSessionState = .loading
 
     var body: some View {
@@ -48,6 +49,7 @@ struct ManagementView: View {
         }
     }
 
+    /// A message with a button that retries loading the session.
     private func message(_ title: String, detail: String) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: "house")
@@ -60,6 +62,7 @@ struct ManagementView: View {
         }
     }
 
+    /// Loads the household session, unless one is already shown.
     private func loadSession() async {
         // Keep a ready session on screen while it is refreshed in the background.
         if case .ready = state { return }
@@ -79,12 +82,17 @@ private struct ManagementContentView: View {
 
     let session: ManagementSession
 
+    /// The household members and the removal mode.
     @State private var members: MembersViewModel
+    /// The weekly report of the household.
     @State private var report: ManagementReportViewModel
+    /// The data of the weekly bar chart.
     @State private var chart: WeeklyChartViewModel
+    /// The invitation of new members.
     @State private var invitation: AddMembersViewModel
     @State private var showsRemovalError = false
 
+    /// Creates the screen for a loaded session.
     init(session: ManagementSession) {
         let taskRepository = CloudKitTaskRepository()
 
@@ -177,6 +185,7 @@ private struct ManagementContentView: View {
 
     // MARK: - Reports
 
+    /// The weekly chart and the progress of each member.
     private var reportsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
@@ -198,6 +207,7 @@ private struct ManagementContentView: View {
 
     // MARK: - Loading
 
+    /// Reloads the members, then the report.
     private func reloadAll() async {
         await members.load()
         report.updateResidents(members.members)

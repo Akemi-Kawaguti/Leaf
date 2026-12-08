@@ -7,14 +7,19 @@
 
 import SwiftUI
 
+/// A paged grid of avatars, with page indicators, for choosing a ``Face``.
+///
+/// Each page shows ten avatars in two rows of five.
 struct FaceOptions: View {
     @Environment(\.colorScheme) private var colorScheme
+    /// The selected avatar.
     @Binding var selectedFace: Face
     @State private var currentPage: Int? = 0
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
     private let facesPerPage = 10
 
+    /// All avatars, split into pages.
     private var pages: [[Face]] {
         stride(from: 0, to: Face.allCases.count, by: facesPerPage).map {
             Array(Face.allCases[$0..<min($0 + facesPerPage, Face.allCases.count)])
@@ -48,6 +53,7 @@ struct FaceOptions: View {
         }
     }
 
+    /// A button that selects an avatar and outlines it when selected.
     private func faceButton(_ face: Face) -> some View {
         let isSelected = selectedFace == face
 
@@ -75,6 +81,7 @@ struct FaceOptions: View {
         .buttonStyle(.plain)
     }
 
+    /// The page indicators, highlighting the visible page.
     private var pageDots: some View {
         HStack(spacing: 6) {
             ForEach(pages.indices, id: \.self) { index in
