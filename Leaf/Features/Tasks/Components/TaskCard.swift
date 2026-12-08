@@ -7,13 +7,20 @@
 
 import SwiftUI
 
+/// A square post-it card for a task, colored with the creator's color.
 struct TaskCard: View {
 
+    /// The task title.
     let title: String
+    /// The formatted date shown in a capsule.
     let date: String
+    /// The asset name of the task icon.
     let icon: String
+    /// The name of the task creator.
     let memberName: String
+    /// The avatar asset of the task creator.
     let memberAvatar: String
+    /// The color asset used as the card background.
     let memberColor: String
 
     private let cornerRadius: CGFloat = 18

@@ -7,9 +7,12 @@
 
 import SwiftUI
 
+/// A full-width red button with a glass effect, for destructive actions.
 struct DestructiveButton: View {
 
+    /// The button title.
     let text: String
+    /// Called when the user taps the button.
     let action: () -> Void
 
     var body: some View {

@@ -7,17 +7,27 @@
 
 import SwiftUI
 
+/// A sheet that shows a task, with buttons to edit and complete it.
+///
+/// The buttons appear only when ``canManage`` is `true`, and the complete
+/// button only while the task is not completed.
 struct SheetTaskDetail: View {
     
     @Environment(\.dismiss) private var dismiss
     
+    /// The task to show.
     let task: TaskCardData
     
+    /// Whether the current user can edit and complete the task.
     var canManage = true
+    /// Whether an operation on the task is in progress. Disables the buttons.
     var isBusy = false
+    /// A message describing the last failed operation.
     var errorMessage: String?
     
+    /// Called when the user taps the edit button.
     var onEdit: () -> Void = {}
+    /// Called when the user taps the button to complete the task.
     var onComplete: () -> Void = {}
     
     private let cornerRadius: CGFloat = 22

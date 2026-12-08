@@ -8,21 +8,36 @@
 import CloudKit
 import Foundation
 
+/// Holds the fields of the task editor and saves them as a new or an existing task.
 @MainActor
 @Observable
 final class TaskEditorViewModel {
+    /// The task title.
     var title: String
+    /// The asset name of the task icon.
     var iconKey: String
+    /// The scheduled date, or `nil` for an unscheduled task.
     var scheduledDate: Date?
+    /// Whether the task is a priority.
     var isPriority: Bool
+    /// The weekdays on which the task repeats.
     var repeatDays: Set<WeekDay>
 
+    /// Whether a save is in progress.
     private(set) var isSaving = false
+    /// The error of the last save, if it failed.
     private(set) var saveError: (any Error)?
 
     private let repository: any TaskRepositoryProtocol
+    /// The task being edited, or `nil` when creating a task.
     private let taskID: CKRecord.ID?
 
+    /// Creates an editor for a new task, or for an existing one.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that saves the task.
+    ///   - task: The task to edit. Pass `nil` to create a task. The fields are
+    ///     filled from the record.
     init(
         repository: any TaskRepositoryProtocol,
         task: CKRecord? = nil
@@ -39,12 +54,16 @@ final class TaskEditorViewModel {
         repeatDays = Set(storedDays.compactMap(WeekDay.init(rawValue:)))
     }
 
+    /// Whether the title and icon are filled in and no save is in progress.
     var canSave: Bool {
         !isSaving
             && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !iconKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Creates or updates the task with the current fields, trimmed.
+    ///
+    /// - Returns: `true` if the task was saved. Otherwise, ``saveError`` describes the failure.
     func save() async -> Bool {
         guard canSave else { return false }
 

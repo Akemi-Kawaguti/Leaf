@@ -7,12 +7,17 @@
 
 import SwiftUI
 
+/// A two-segment control that switches between pending and completed tasks.
 struct SegmentedControl: View {
 
+    /// The selected section.
     @Binding var selection: TaskSection
 
+    /// The task lists the control switches between.
     enum TaskSection {
+        /// Tasks still to do ("A fazer").
         case toDo
+        /// Completed tasks ("Concluídas").
         case completed
     }
 
@@ -33,6 +38,7 @@ struct SegmentedControl: View {
         .clipShape(Capsule())
     }
 
+    /// One segment, highlighted when it is selected.
     private func segment(
         title: String,
         section: TaskSection

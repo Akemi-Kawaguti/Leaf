@@ -7,9 +7,12 @@
 
 import SwiftUI
 
+/// A grid of ``TaskCard`` views.
 struct TaskGrid: View {
 
+    /// The tasks to show.
     let tasks: [TaskCardData]
+    /// Called with the task the user taps.
     var onTaskTap: (TaskCardData) -> Void = { _ in }
 
     private let columns = [

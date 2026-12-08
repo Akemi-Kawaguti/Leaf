@@ -2,20 +2,35 @@ import CloudKit
 import Combine
 import SwiftUI
 
+/// The "Tarefas" tab, where the user lists, creates, edits and completes tasks.
+///
+/// The content is provided by ``HouseholdTasksScreen`` in the ``HouseholdTasksMode/tasks`` mode.
 struct TaskView: View {
     var body: some View {
         HouseholdTasksScreen(mode: .tasks)
     }
 }
 
+/// How ``HouseholdTasksScreen`` presents the household tasks.
 enum HouseholdTasksMode {
+    /// Pending tasks of a day chosen in a week picker, shown as a list of cards.
     case home
+    /// Pending or completed tasks of today, shown as a grid, with a filter by resident
+    /// and a button to add tasks.
     case tasks
 }
 
+/// Loads the household and shows its tasks.
+///
+/// While the household is loading, the screen shows a progress indicator. If
+/// the household cannot be loaded or is not set up yet, it shows the reason and
+/// a button to try again. It also retries when
+/// ``Foundation/Notification/Name/householdDatabaseDidChange`` is posted.
 struct HouseholdTasksScreen: View {
+    /// How the tasks are presented.
     let mode: HouseholdTasksMode
 
+    /// Creates the screen in the given mode.
     init(mode: HouseholdTasksMode) {
         self.mode = mode
     }
@@ -57,6 +72,7 @@ struct HouseholdTasksScreen: View {
         }
     }
 
+    /// Resolves the household context, the household time zone and the current account.
     @MainActor
     private func loadSession() async {
         setupError = nil
@@ -89,6 +105,7 @@ struct HouseholdTasksScreen: View {
     }
 }
 
+/// What the task list needs once the household is known.
 private struct TaskListSession {
     let context: HouseholdContext
     let householdID: CKRecord.ID
@@ -96,6 +113,7 @@ private struct TaskListSession {
     let timeZone: TimeZone
 }
 
+/// The task list of a loaded household.
 private struct TaskListContent: View {
     let session: TaskListSession
     let repository: any TaskRepositoryProtocol
@@ -125,6 +143,7 @@ private struct TaskListContent: View {
         ))
     }
 
+    /// The task records to show for the current mode and section.
     private var records: [CKRecord] {
         if mode == .home {
             var calendar = Calendar(identifier: .gregorian)
@@ -145,6 +164,7 @@ private struct TaskListContent: View {
         }
     }
     
+    /// "Tarefas de hoje" for today, and "Tarefas do dia" for any other day.
     private var homeSectionTitle: String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = session.timeZone
@@ -154,6 +174,7 @@ private struct TaskListContent: View {
             : "Tarefas do dia"
     }
     
+    /// Restarts the task load when the selected day or the refresh revision changes.
     private struct TaskLoadID: Hashable {
         let day: Date?
         let revision: UUID
@@ -289,6 +310,7 @@ private struct TaskListContent: View {
         }
     }
 
+    /// Buttons that filter the tasks by creator.
     private var residentFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
@@ -311,6 +333,7 @@ private struct TaskListContent: View {
         }
     }
 
+    /// The detail sheet of a task, which can open the edit sheet.
     private func detail(for task: CKRecord) -> some View {
         let card = makeCard(task)
         let canManage = model.canManage(task)
@@ -358,6 +381,9 @@ private struct TaskListContent: View {
         .presentationDragIndicator(.visible)
     }
 
+    /// Converts a task record into the values shown on a card.
+    ///
+    /// The card uses the name, avatar and color of the resident who created the task.
     private func makeCard(_ record: CKRecord) -> TaskCardData {
         let author = HouseholdTaskIdentity.authorAccountName(
             of: record,
@@ -389,6 +415,7 @@ private struct TaskListContent: View {
         )
     }
 
+    /// Loads the residents of the household, sorted by name.
     @MainActor
     private func loadResidents() async {
         do {
