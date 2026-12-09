@@ -1,15 +1,15 @@
 <svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M24 64V43C24 38 28 35 29 31H39C40 35 44 38 44 43V64" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M29 31V24C29 22.6667 29.6667 22 31 22H37C38.3333 22 39 22.6667 39 24V31" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M29 27H39" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M34 44C32 47 30 49 30 51C30 52.0609 30.4214 53.0783 31.1716 53.8284C31.9217 54.5786 32.9391 55 34 55C35.0609 55 36.0783 54.5786 36.8284 53.8284C37.5786 53.0783 38 52.0609 38 51C38 49 36 47 34 44Z" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M57 32V26L52 24V19H69C73 19 76.3333 20.3333 79 23L81 26H71L67 32H57Z" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M72 26C72.6667 30.6667 74.6667 34 78 36L75 39C71 36.3333 68.6667 33.3333 68 30" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M57 32H67V38H57V32Z" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M57 38C57 44 52 46 52 52V83C52 87 54 89 58 89H70M77 61V52C77 46 67 44 67 38" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M59 55H70M59 60H66" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M110 68C110 71.866 101.046 75 90 75C78.9543 75 70 71.866 70 68C70 64.134 78.9543 61 90 61C101.046 61 110 64.134 110 68Z" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M96 68C96 69.3807 93.3137 70.5 90 70.5C86.6863 70.5 84 69.3807 84 68C84 66.6193 86.6863 65.5 90 65.5C93.3137 65.5 96 66.6193 96 68Z" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M70 68V97C70 105 87 108 98 103" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M110 68V90C110 94 111.333 97 114 99C108 103.667 101.333 104 94 100V75" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M24 64V43C24 38 28 35 29 31H39C40 35 44 38 44 43V64" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M29 31V24C29 22.6667 29.6667 22 31 22H37C38.3333 22 39 22.6667 39 24V31" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M29 27H39" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M34 44C32 47 30 49 30 51C30 52.0609 30.4214 53.0783 31.1716 53.8284C31.9217 54.5786 32.9391 55 34 55C35.0609 55 36.0783 54.5786 36.8284 53.8284C37.5786 53.0783 38 52.0609 38 51C38 49 36 47 34 44Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M57 32V26L52 24V19H69C73 19 76.3333 20.3333 79 23L81 26H71L67 32H57Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M72 26C72.6667 30.6667 74.6667 34 78 36L75 39C71 36.3333 68.6667 33.3333 68 30" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M57 32H67V38H57V32Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M57 38C57 44 52 46 52 52V83C52 87 54 89 58 89H70M77 61V52C77 46 67 44 67 38" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M59 55H70M59 60H66" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M110 68C110 71.866 101.046 75 90 75C78.9543 75 70 71.866 70 68C70 64.134 78.9543 61 90 61C101.046 61 110 64.134 110 68Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M96 68C96 69.3807 93.3137 70.5 90 70.5C86.6863 70.5 84 69.3807 84 68C84 66.6193 86.6863 65.5 90 65.5C93.3137 65.5 96 66.6193 96 68Z" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M70 68V97C70 105 87 108 98 103" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M110 68V90C110 94 111.333 97 114 99C108 103.667 101.333 104 94 100V75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
 </svg>
