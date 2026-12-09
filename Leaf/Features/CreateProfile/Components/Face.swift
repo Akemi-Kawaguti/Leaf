@@ -47,4 +47,28 @@ enum Face: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     /// The name of the image asset of the avatar.
     var assetName: String { rawValue }
+
+    /// The post-it color asset that matches the avatar's fixed color.
+    ///
+    /// This is the value stored in ``ResidentProfile/color``. The task cards on
+    /// Home and Tasks read it, so a resident's tasks show the same color as
+    /// their avatar.
+    ///
+    /// The avatars repeat six colors in this order: Avatar1 is yellow, Avatar2
+    /// purple, Avatar3 green, Avatar4 blue, Avatar5 pink and Avatar6 orange,
+    /// then Avatar7 is yellow again, and so on. If an avatar is added or
+    /// recolored in the assets, update this table.
+    var postItColor: String {
+        let colors = [
+            "postItYellow",
+            "postItPurple",
+            "postItGreen",
+            "postItBlue",
+            "postItPink",
+            "postItOrange"
+        ]
+
+        let position = Face.allCases.firstIndex(of: self) ?? 0
+        return colors[position % colors.count]
+    }
 }
