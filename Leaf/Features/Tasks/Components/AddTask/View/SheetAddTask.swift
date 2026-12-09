@@ -14,11 +14,10 @@ import CloudKit
 /// schedule the task, repeat it on weekdays and mark it as a priority. When
 /// editing, the sheet can also delete the task.
 struct SheetAddTask: View {
-
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var editor: TaskEditorViewModel
-    /// Whether the recurrence switch is on.
     @State private var repeatsTask: Bool
     @State private var confirmDelete = false
     @State private var isDeleting = false
@@ -28,21 +27,27 @@ struct SheetAddTask: View {
     private let onSaved: () -> Void
     private let onDelete: (() async -> Bool)?
 
-    /// The weekday initials in Portuguese, from Monday to Sunday.
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
-    /// The weekdays matching `weekdays`.
+
     private let weekdayValues: [WeekDay] = [
-        .monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday
+        .monday, .tuesday, .wednesday, .thursday,
+        .friday, .saturday, .sunday
     ]
 
-    /// Creates the sheet.
-    ///
-    /// - Parameters:
-    ///   - repository: The repository that saves the task.
-    ///   - task: The task to edit, or `nil` to create a task.
-    ///   - onDelete: Deletes the task and returns whether it succeeded. When
-    ///     `nil`, the delete button is hidden.
-    ///   - onSaved: Called after the task is saved, before the sheet is dismissed.
+    private var weekdayNames: [String] {
+        [
+            "Segunda-feira", "Terça-feira", "Quarta-feira",
+            "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"
+        ]
+    }
+
+    private var expansion: Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.25)
+    }
+
+    private var panel: Color { Color(uiColor: .systemGray5) }
+    private var tile: Color { Color(uiColor: .systemGray4) }
+
     init(
         repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
         task: CKRecord? = nil,
@@ -50,34 +55,45 @@ struct SheetAddTask: View {
         onSaved: @escaping () -> Void = {}
     ) {
         let model = TaskEditorViewModel(repository: repository, task: task)
+
         _editor = State(initialValue: model)
         _repeatsTask = State(initialValue: !model.repeatDays.isEmpty)
+
         self.isEditing = task != nil
         self.onDelete = onDelete
         self.onSaved = onSaved
     }
 
-    /// Whether the trimmed title is shorter than 3 or longer than 50 characters.
     private var isTitleInvalid: Bool {
-        let count = editor.title.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let count = editor.title
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .count
+
         return !(3...50).contains(count)
+    }
+
+    private var canConfirm: Bool {
+        !isTitleInvalid
+            && editor.canSave
+            && !isDeleting
+            && (!repeatsTask || !editor.repeatDays.isEmpty)
     }
 
     private var isScheduled: Bool {
         editor.scheduledDate != nil
     }
 
-    /// Turns scheduling on (with the current date) or off (clearing the date).
     private var scheduleBinding: Binding<Bool> {
         Binding(
             get: { editor.scheduledDate != nil },
             set: { enabled in
-                editor.scheduledDate = enabled ? (editor.scheduledDate ?? .now) : nil
+                editor.scheduledDate = enabled
+                    ? (editor.scheduledDate ?? .now)
+                    : nil
             }
         )
     }
 
-    /// The scheduled date, or the current date while none is set.
     private var dateBinding: Binding<Date> {
         Binding(
             get: { editor.scheduledDate ?? .now },
@@ -87,252 +103,278 @@ struct SheetAddTask: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
-                    TaskTextField(
+            Form {
+                Section {
+                    TextField(
+                        "Título",
                         text: $editor.title,
-                        placeholder: "Título"
+                        prompt: Text("Título").foregroundColor(.secondary)
                     )
+                    .font(AppFont.body)
+                    .textInputAutocapitalization(.sentences)
+                    .submitLabel(.done)
+                    .accessibilityLabel("Título da tarefa")
+                    .listRowBackground(panel)
+                }
 
-                    iconSection
-                    schedulingSection
+                iconSection
+                schedulingSection
+
+                if isEditing {
                     recurrenceSection
                     prioritySection
-                    
-                    if let error = editor.saveError {
-                        Text(error.localizedDescription)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-
-                    if let onDelete {
-                        Button("Deletar tarefa", role: .destructive) {
-                            confirmDelete = true
-                        }
-                        .disabled(editor.isSaving || isDeleting)
-                        .confirmationDialog(
-                            "Deletar esta tarefa?",
-                            isPresented: $confirmDelete,
-                            titleVisibility: .visible
-                        ) {
-                            Button("Deletar", role: .destructive) {
-                                guard !isDeleting, !editor.isSaving else { return }
-
-                                isDeleting = true
-                                deleteFailed = false
-
-                                Task {
-                                    let deleted = await onDelete()
-                                    isDeleting = false
-
-                                    if !deleted {
-                                        deleteFailed = true
-                                    }
-                                }
-                            }
-
-                            Button("Cancelar", role: .cancel) {}
-                        }
-                    }
-
-                    if deleteFailed {
-                        Text("Não foi possível excluir a tarefa.")
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
+                } else {
+                    prioritySection
+                    recurrenceSection
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+
+                if let error = editor.saveError {
+                    errorRow(error.localizedDescription)
+                }
+
+                if let onDelete {
+                    deleteSection(onDelete)
+                }
+
+                if deleteFailed {
+                    errorRow("Não foi possível excluir a tarefa.")
+                }
             }
-            .background(Color(.systemBackground))
+            .formStyle(.grouped)
+            .listSectionSpacing(16)
+            .scrollContentBackground(.hidden)
+            .background(Color(uiColor: .systemBackground))
+            .contentMargins(.top, 8, for: .scrollContent)
+            .scrollDismissesKeyboard(.interactively)
+            .tint(.accentColor)
+            .disabled(editor.isSaving || isDeleting)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 SheetsToolbar(
-                    onConfirm: { saveTask() },
+                    onConfirm: saveTask,
                     onClose: { dismiss() },
                     title: isEditing ? "Editar Tarefa" : "Nova Tarefa",
-                    isConfirmDisabled: isTitleInvalid || !editor.canSave || isDeleting || (repeatsTask && editor.repeatDays.isEmpty)
+                    isConfirmDisabled: !canConfirm
                 )
             }
         }
     }
 
-    /// The icon choices, as pairs of a Portuguese label and an asset name.
+    // MARK: - Task icons
+
     private var iconSection: some View {
-        let options = [
-            ("Varrer", "Sweeping"),
-            ("Louça", "Dish"),
-            ("Roupa", "Laundry"),
-            ("Limpeza", "Cleaning"),
-            ("Tirar pó", "Dusting"),
-            ("Cozinhar", "Cooking"),
-            ("Pet", "Pet"),
-            ("Lixo", "Trash")
-        ]
-
-        return VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Ícone da Tarefa")
-
+        Section {
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible()), count: 4),
-                spacing: 8
+                columns: Array(
+                    repeating: GridItem(.flexible(minimum: 0), spacing: 8),
+                    count: 4
+                ),
+                spacing: 12
             ) {
-                ForEach(options, id: \.1) { option in
-                    Button(option.0) {
-                        editor.iconKey = option.1
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(editor.iconKey == option.1 ? .accentColor : .secondary)
+                ForEach(TaskIconChoice.allCases) { choice in
+                    iconButton(choice)
                 }
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(panel, in: RoundedRectangle(cornerRadius: 30))
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        } header: {
+            sectionTitle("Ícone da Tarefa")
         }
     }
 
-    /// The scheduling switch and, when on, the date and time pickers.
+    private func iconButton(_ choice: TaskIconChoice) -> some View {
+        let isSelected = TaskIconChoice.matching(editor.iconKey) == choice
+
+        return Button {
+            editor.iconKey = choice.rawValue
+        } label: {
+            VStack(spacing: 5) {
+                Image(choice.assetName ?? "")
+                    .renderingMode(.template)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 40)
+                    .accessibilityHidden(true)
+
+                Text(choice.title)
+                    .font(.caption.weight(.bold))
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(.primary)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, minHeight: 76)
+            .background(tile, in: RoundedRectangle(cornerRadius: 22))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 22)
+                        .strokeBorder(Color.accentColor, lineWidth: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // MARK: - Scheduling
+
     private var schedulingSection: some View {
-        VStack(spacing: 10) {
-            OptionToggle(
-                text: "Agendar Tarefa",
-                isOn: scheduleBinding
+        Section {
+            Toggle(
+                "Agendar Tarefa",
+                isOn: scheduleBinding.animation(expansion)
             )
+            .listRowBackground(panel)
 
             if isScheduled {
-                Divider()
-                    .overlay(Color(.systemGray3))
-
-                HStack(spacing: 8) {
-                    Text("Data")
-                        .font(.system(size: 17))
-
-                    Spacer(minLength: 4)
-
-                    DatePicker(
-                        "",
-                        selection: dateBinding,
-                        displayedComponents: .date
-                    )
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .environment(\.locale, Locale(identifier: "pt_BR"))
-                    .fixedSize()
-
-                    DatePicker(
-                        "",
-                        selection: dateBinding,
-                        displayedComponents: .hourAndMinute
-                    )
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .environment(\.locale, Locale(identifier: "pt_BR"))
-                    .fixedSize()
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background(Color(.systemGray5))
-        .clipShape(RoundedRectangle(cornerRadius: 26))
-        .animation(.easeInOut(duration: 0.25), value: isScheduled)
-    }
-
-    /// The recurrence switch and, when on, the weekday selector.
-    ///
-    /// Turning recurrence off clears the selected weekdays.
-    private var recurrenceSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Recorrência")
-
-            VStack(spacing: 10) {
-                OptionToggle(
-                    text: "Repetir Tarefa",
-                    isOn: Binding(
-                        get: { repeatsTask },
-                        set: { enabled in
-                            repeatsTask = enabled
-                            if !enabled {
-                                editor.repeatDays.removeAll()
-                            }
-                        }
-                    )
+                DatePicker(
+                    "Data",
+                    selection: dateBinding,
+                    displayedComponents: [.date, .hourAndMinute]
                 )
-
-                if repeatsTask {
-                    Divider()
-                        .overlay(Color(.systemGray3))
-
-                    weekdaySelector
-                        .transition(
-                            .opacity.combined(with: .move(edge: .top))
-                        )
-                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                .listRowBackground(panel)
+                .datePickerStyle(.compact)
+                .environment(\.locale, Locale(identifier: "pt_BR"))
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
-            .background(Color(.systemGray5))
-            .clipShape(RoundedRectangle(cornerRadius: 26))
+        } header: {
+            sectionTitle("Agendamento")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(.easeInOut(duration: 0.25), value: repeatsTask)
     }
 
-    /// Circular buttons that add or remove each weekday.
+    // MARK: - Priority
+
+    private var prioritySection: some View {
+        Section {
+            Toggle("Tarefa prioritária", isOn: $editor.isPriority)
+                .listRowBackground(panel)
+        } header: {
+            sectionTitle("Prioridade")
+        }
+    }
+
+    // MARK: - Recurrence
+
+    private var recurrenceSection: some View {
+        Section {
+            Toggle(
+                "Repetir Tarefa",
+                isOn: $repeatsTask.animation(expansion)
+            )
+            .listRowBackground(panel)
+            .onChange(of: repeatsTask) { _, enabled in
+                if !enabled {
+                    editor.repeatDays.removeAll()
+                }
+            }
+
+            if repeatsTask {
+                weekdaySelector
+                    .listRowInsets(
+                        EdgeInsets(top: 4, leading: 8, bottom: 6, trailing: 8)
+                    )
+                    .listRowBackground(panel)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        } header: {
+            sectionTitle("Recorrência")
+        }
+    }
+
     private var weekdaySelector: some View {
         HStack(spacing: 4) {
-            ForEach(Array(weekdays.enumerated()), id: \.offset) { index, day in
-                let weekday = weekdayValues[index]
+            ForEach(weekdayValues.indices, id: \.self) { index in
+                let day = weekdayValues[index]
+                let isSelected = editor.repeatDays.contains(day)
 
                 Button {
-                    if editor.repeatDays.contains(weekday) {
-                        editor.repeatDays.remove(weekday)
+                    if isSelected {
+                        editor.repeatDays.remove(day)
                     } else {
-                        editor.repeatDays.insert(weekday)
+                        editor.repeatDays.insert(day)
                     }
                 } label: {
-                    Text(day)
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .frame(width: 40, height: 40)
+                    Text(weekdays[index])
+                        .font(AppFont.subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? Color.black : Color.primary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 46)
                         .background {
                             Circle()
                                 .fill(
-                                    editor.repeatDays.contains(weekday)
-                                    ? Color("AccentColor")
-                                    : Color.gray.opacity(0.3)
+                                    isSelected
+                                        ? Color.accentColor
+                                        : Color(uiColor: .systemGray3)
                                 )
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
+                .accessibilityLabel(weekdayNames[index])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .frame(maxWidth: .infinity)
     }
 
-    /// The priority switch.
-    private var prioritySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("Prioridade")
-
-            OptionToggle(
-                text: "Tarefa prioritária",
-                isOn: $editor.isPriority
-            )
-            .toggleContainerStyle()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    // MARK: - Form labels
 
     private func sectionTitle(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .font(AppFont.subheadline.weight(.semibold))
+            .foregroundStyle(Color(uiColor: .secondaryLabel))
+            .textCase(nil)
+            .listRowInsets(
+                EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+            )
     }
 
-    /// Saves the task, then calls `onSaved` and dismisses the sheet.
+    private func errorRow(_ message: String) -> some View {
+        Text(message)
+            .font(.footnote)
+            .foregroundStyle(.red)
+            .listRowBackground(Color.clear)
+    }
+
+    // MARK: - Delete and save
+
+    private func deleteSection(
+        _ onDelete: @escaping () async -> Bool
+    ) -> some View {
+        Section {
+            Button("Deletar Tarefa", role: .destructive) {
+                confirmDelete = true
+            }
+            .frame(maxWidth: .infinity)
+            .confirmationDialog(
+                "Deletar esta tarefa?",
+                isPresented: $confirmDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Deletar", role: .destructive) {
+                    guard !isDeleting, !editor.isSaving else { return }
+
+                    isDeleting = true
+                    deleteFailed = false
+
+                    Task {
+                        let deleted = await onDelete()
+                        isDeleting = false
+                        deleteFailed = !deleted
+                    }
+                }
+
+                Button("Cancelar", role: .cancel) {}
+            }
+        }
+    }
+
     private func saveTask() {
-        guard !isTitleInvalid, !isDeleting else { return }
+        guard canConfirm else { return }
 
         Task {
             if await editor.save() {
@@ -343,16 +385,11 @@ struct SheetAddTask: View {
     }
 }
 
-/// The toolbar of the task sheets: a close button, a title and a confirm button.
+/// The toolbar used when creating or editing a task.
 struct SheetsToolbar: ToolbarContent {
-
-    /// Called when the user taps the confirm button.
     let onConfirm: () -> Void
-    /// Called when the user taps the close button.
     let onClose: () -> Void
-    /// The title shown in the middle of the toolbar.
     let title: String
-    /// Whether the confirm button is disabled.
     var isConfirmDisabled: Bool = false
 
     var body: some ToolbarContent {
@@ -372,21 +409,8 @@ struct SheetsToolbar: ToolbarContent {
             }
             .buttonStyle(.glassProminent)
             .tint(Color("AccentColor"))
-            .opacity(isConfirmDisabled ? 0.5 : 1)
             .disabled(isConfirmDisabled)
         }
-    }
-}
-
-private extension View {
-
-    /// Places the content in a gray capsule 68 points high.
-    func toggleContainerStyle() -> some View {
-        self
-            .padding(.horizontal, 16)
-            .frame(height: 68)
-            .background(Color(.systemGray5))
-            .clipShape(Capsule())
     }
 }
 
