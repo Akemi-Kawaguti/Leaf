@@ -9,17 +9,17 @@ import Foundation
 import CloudKit
 
 struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
-
+    
     private let residentRepository: any ResidentRepositoryProtocol
-
+    
     init(residentRepository: any ResidentRepositoryProtocol) {
         self.residentRepository = residentRepository
     }
-
+    
     init(container: CKContainer = .default()) {
         self.residentRepository = CloudKitResidentRepository(container: container)
     }
-
+    
     /// Whether `resident` is the Leaf administrator of `household`.
     ///
     /// This reads the `adminResident` field only. It says nothing about the
@@ -30,12 +30,12 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
     ) -> Bool {
         resident.id == household.adminResidentID
     }
-
+    
     func fetchHousehold(
         in context: HouseholdContext
     ) async throws -> HouseholdInfo? {
         let householdRecordID = Self.householdRecordID(in: context.zoneID)
-
+        
         return try await CloudKitSupport.performCloudKitOperation(recordID: householdRecordID) {
             guard let record = try await CloudKitSupport.fetchExistingRecord(
                 withID: householdRecordID,
@@ -43,11 +43,26 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             ) else {
                 return nil
             }
-
+            
+            #if DEBUG
+                        let scope = context.database.databaseScope == .shared ? "Shared" : "Private"
+                        let zone = record.recordID.zoneID
+                        
+                        print("""
+            [Leaf] Leitura da residência
+            Banco: \(scope)
+            Zona: \(zone.zoneName)
+            Proprietário da zona: \(zone.ownerName)
+            Record name: \(record.recordID.recordName)
+            Record type: \(record.recordType)
+            Campos: \(record.allKeys().sorted())
+            """)
+            #endif
+            
             return try Self.makeHouseholdInfo(from: record)
         }
     }
-
+    
     func getOrCreateHousehold(
         name: String,
         timeZone: TimeZone,
@@ -59,14 +74,14 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             context: context
         )
         try Self.validateZoneOwnership(context: context)
-
+        
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
             throw HouseholdRepositoryError.missingRequiredName
         }
-
+        
         let householdRecordID = Self.householdRecordID(in: context.zoneID)
-
+        
         return try await CloudKitSupport.performCloudKitOperation(recordID: householdRecordID) {
             let expectedAdminID = try await residentRepository.currentResidentRecordID(in: context)
             guard adminResidentID == expectedAdminID else {
@@ -75,14 +90,14 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                     actual: adminResidentID
                 )
             }
-
+            
             if let existingRecord = try await CloudKitSupport.fetchExistingRecord(
                 withID: householdRecordID,
                 in: context.database
             ) {
                 return try Self.makeHouseholdInfo(from: existingRecord)
             }
-
+            
             let newRecord = CKRecord(
                 recordType: "Household",
                 recordID: householdRecordID
@@ -94,7 +109,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                 recordID: adminResidentID,
                 action: .none
             )
-
+            
             do {
                 let savedRecord = try await context.database.save(newRecord)
                 return try Self.makeHouseholdInfo(from: savedRecord)
@@ -113,19 +128,19 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         try CloudKitSupport.validateZoneMatch(recordID: resident.id, context: context)
         try CloudKitSupport.validateZoneMatch(recordID: household.id, context: context)
         try Self.validateZoneOwnership(context: context)
-
+        
         guard resident.id != household.adminResidentID else {
             throw HouseholdRepositoryError.cannotRemoveAdministrator
         }
-
+        
         try await CloudKitSupport.performCloudKitOperation(recordID: resident.id) {
             let currentResidentID = try await residentRepository.currentResidentRecordID(in: context)
             guard currentResidentID == household.adminResidentID else {
                 throw HouseholdRepositoryError.notHouseholdAdmin
             }
-
+            
             var recordsToSave: [CKRecord] = []
-
+            
             if let share = try await Self.fetchShare(in: context),
                let participant = share.participants.first(where: {
                    $0.userIdentity.userRecordID?.recordName == resident.accountRecordName
@@ -133,16 +148,16 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                 share.removeParticipant(participant)
                 recordsToSave.append(share)
             }
-
+            
             let result = try await context.database.modifyRecords(
                 saving: recordsToSave,
                 deleting: [resident.id]
             )
-
+            
             for (_, saveResult) in result.saveResults {
                 _ = try saveResult.get()
             }
-
+            
             for (_, deleteResult) in result.deleteResults {
                 do {
                     try deleteResult.get()
@@ -159,43 +174,43 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
     ) async throws {
         try CloudKitSupport.validateZoneMatch(recordID: household.id, context: context)
         try Self.validateZoneOwnership(context: context)
-
+        
         guard context.database.databaseScope == .private,
               context.zoneID.zoneName == "Household" else {
             throw HouseholdRepositoryError.notHouseholdAdmin
         }
-
+        
         guard let savedHousehold = try await fetchHousehold(in: context),
               savedHousehold.id == household.id else {
             throw HouseholdRepositoryError.recordNotFound(household.id)
         }
-
+        
         let currentResidentID = try await residentRepository.currentResidentRecordID(
             in: context
         )
-
+        
         guard currentResidentID == savedHousehold.adminResidentID else {
             throw HouseholdRepositoryError.notHouseholdAdmin
         }
-
+        
         try await CloudKitSupport.performCloudKitOperation {
             _ = try await context.database.deleteRecordZone(withID: context.zoneID)
         }
     }
-
+    
     // MARK: - Private Helpers
     
     private static func fetchShare(in context: HouseholdContext) async throws -> CKShare? {
         let zone = try await context.database.recordZone(for: context.zoneID)
-
+        
         guard let reference = zone.share else {
             return nil
         }
-
+        
         let record = try await context.database.record(for: reference.recordID)
         return record as? CKShare
     }
-
+    
     private static func validateZoneOwnership(
         context: HouseholdContext
     ) throws {
@@ -205,7 +220,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             )
         }
     }
-
+    
     private static func householdRecordID(
         in zoneID: CKRecordZone.ID
     ) -> CKRecord.ID {
@@ -214,7 +229,7 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             zoneID: zoneID
         )
     }
-
+    
     private static func makeHouseholdInfo(from record: CKRecord) throws -> HouseholdInfo {
         guard record.recordType == "Household" else {
             throw HouseholdRepositoryError.invalidRecordType(
@@ -222,29 +237,29 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                 actual: record.recordType
             )
         }
-
+        
         guard let name = record["name"] as? String,
               !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw HouseholdRepositoryError.corruptedRecord(field: "name")
         }
-
+        
         guard let createdAt = record["createdAt"] as? Date else {
             throw HouseholdRepositoryError.corruptedRecord(field: "createdAt")
         }
-
+        
         guard let timeZoneIdentifier = record["timeZoneIdentifier"] as? String,
               !timeZoneIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw HouseholdRepositoryError.corruptedRecord(field: "timeZoneIdentifier")
         }
-
+        
         guard TimeZone(identifier: timeZoneIdentifier) != nil else {
             throw HouseholdRepositoryError.invalidTimeZone(identifier: timeZoneIdentifier)
         }
-
+        
         guard let adminRef = record["adminResident"] as? CKRecord.Reference else {
             throw HouseholdRepositoryError.corruptedRecord(field: "adminResident")
         }
-
+        
         return HouseholdInfo(
             id: record.recordID,
             name: name,
@@ -253,5 +268,5 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             timeZoneIdentifier: timeZoneIdentifier
         )
     }
-
+    
 }
