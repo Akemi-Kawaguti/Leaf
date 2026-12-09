@@ -16,18 +16,13 @@ struct AppToolbar: ToolbarContent {
     var onAdicionar: () -> Void
 
     var body: some ToolbarContent {
-        
-       
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-      
         ToolbarItem(placement: .topBarTrailing) {
             Button(action: onAdicionar) {
                 Image(systemName: "plus")
             }
             .buttonStyle(.borderedProminent)
             .tint(Color("AccentColor"))
-            .accessibilityLabel("Adicionar")
+            .accessibilityLabel("Adicionar tarefa")
         }
     }
 }

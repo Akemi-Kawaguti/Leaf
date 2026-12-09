@@ -20,6 +20,7 @@ struct ManagementView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color("appBg"))
                 .navigationTitle("Gestão")
+                .toolbarTitleDisplayMode(.inlineLarge)
         }
         .task {
             await loadSession()
