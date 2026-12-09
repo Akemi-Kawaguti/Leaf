@@ -22,7 +22,7 @@ struct HomeTaskCard: View {
                 Spacer(minLength: 0)
 
                 HStack(spacing: 6) {
-                    Image(task.memberAvatar)
+                    Image(Face.postItAssetName(forAvatar: task.memberAvatar))
                         .resizable()
                         .scaledToFit()
                         .frame(width: 22, height: 22)

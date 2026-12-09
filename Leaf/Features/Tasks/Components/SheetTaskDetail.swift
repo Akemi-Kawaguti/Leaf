@@ -65,7 +65,7 @@ struct SheetTaskDetail: View {
                         
                         VStack(spacing: 3) {
                             
-                            Image(task.memberAvatar)
+                            Image(Face.postItAssetName(forAvatar: task.memberAvatar))
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 38, height: 38)
