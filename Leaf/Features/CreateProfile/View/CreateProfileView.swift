@@ -92,7 +92,7 @@ struct CreateProfileView: View {
                     .font(.custom("Grandstander-ExtraBold", size: 30))
                     .foregroundStyle(.primary)
 
-                Text("Escolha um nome e uma Leafmoji para você.")
+                Text("Escolha um nome e um Leafmoji para você.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
