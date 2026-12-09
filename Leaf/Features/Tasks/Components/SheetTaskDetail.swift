@@ -147,8 +147,7 @@ struct SheetTaskDetail: View {
             icon: "Dish",
             memberName: "Mirella",
             memberAvatar: "Avatar5",
-            memberColor: "postItPink",
-            isPriority: true
+            memberColor: "postItPink"
         )
     )
     .presentationDetents([.medium])

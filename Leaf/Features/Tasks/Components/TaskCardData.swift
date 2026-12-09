@@ -28,8 +28,6 @@ struct TaskCardData: Identifiable {
     /// The color asset of the resident who created the task.
     let memberColor: String
 
-    /// Whether the task is a priority.
-    let isPriority: Bool
     /// Whether the task is completed on the displayed day.
     var isCompleted: Bool = false
 }

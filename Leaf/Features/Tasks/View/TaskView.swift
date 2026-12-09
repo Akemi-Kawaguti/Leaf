@@ -337,7 +337,7 @@ private struct TaskListContent: View {
                             Image(resident.face.assetName)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 52, height: 52)
+                                .frame(width: 60, height: 60)
                                 .padding(4)
                                 .overlay {
                                     if isSelected {
@@ -440,7 +440,6 @@ private struct TaskListContent: View {
             memberName: resident?.name ?? "Morador",
             memberAvatar: resident?.avatar ?? "Avatar1",
             memberColor: resident?.color ?? "postItBlue",
-            isPriority: (record["priority"] as? NSNumber)?.boolValue ?? false,
             isCompleted: model.completedTasks.contains {
                 $0.recordID == record.recordID
             }
