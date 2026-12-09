@@ -337,7 +337,7 @@ private struct TaskListContent: View {
                             Image(resident.face.assetName)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 52, height: 52)
+                                .frame(width: 60, height: 60)
                                 .padding(4)
                                 .overlay {
                                     if isSelected {
