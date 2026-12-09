@@ -7,6 +7,7 @@
 
 import CloudKit
 import SwiftUI
+import Combine
 
 /// The last onboarding screen, where the user can invite the people they live with.
 ///
@@ -70,13 +71,21 @@ struct AddMembersView: View {
         }
         return "Você"
     }
+    
+    private func memberItem(name: String, face: Face) -> some View {
+        VStack(spacing: 8) {
+            Image(face.assetName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 49, height: 49)
+                .accessibilityHidden(true)
 
-    /// The avatar to show: ``creatorFace`` when it is not the default, otherwise the draft avatar.
-    private var resolvedFace: Face {
-        if creatorFace != .avatar1 {
-            return creatorFace
+            Text(name)
+                .font(.system(size: 13, weight: .heavy, design: .rounded))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
         }
-        return draftStore.load()?.profileFace ?? creatorFace
+        .frame(width: 72)
     }
 
     var body: some View {
@@ -92,39 +101,31 @@ struct AddMembersView: View {
             }
             
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .bottom, spacing: 30) {
-                    ForEach(otherResidents) { resident in
-                        VStack(spacing: 8) {
-                            Image(resident.face.assetName)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 64, height: 64)
-                            
-                            Text(resident.name)
-                                .font(.system(size: 13, weight: .heavy, design: .rounded))
-                                .lineLimit(1)
+                HStack(alignment: .bottom, spacing: 12) {
+                        memberItem(name: resolvedName, face: creatorFace)
+
+                        ForEach(otherResidents) { resident in
+                            memberItem(name: resident.name, face: resident.face)
+                        }
+
+                        ZStack {
+                            ButtonAddMembers {
+                                Task {
+                                    await inviteMember()
+                                }
+                            }
+                            .disabled(isPreparingInvite)
+                            .opacity(isPreparingInvite ? 0.5 : 1)
+
+                            if isPreparingInvite {
+                                ProgressView()
+                                    .tint(Color("AccentColor"))
+                                    .offset(y: -11)
+                            }
                         }
                         .frame(width: 72)
                     }
-                    
-                    ZStack {
-                        ButtonAddMembers {
-                            Task {
-                                await inviteMember()
-                            }
-                        }
-                        .disabled(isPreparingInvite)
-                        .opacity(isPreparingInvite ? 0.5 : 1.0)
-                        
-                        if isPreparingInvite {
-                            ProgressView()
-                                .tint(Color("AccentColor"))
-                                .offset(y: -11)
-                        }
-                    }
-                    .frame(width: 72)
-                }
-                .padding(.top, 45)
+                .padding(.top, 40)
             }
             
             if let membersLoadError {
@@ -132,11 +133,6 @@ struct AddMembersView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-
-            Button("Atualizar membros") {
-                membersRefreshID = UUID()
-            }
-            .font(.footnote)
             
             Spacer()
             
@@ -166,26 +162,38 @@ struct AddMembersView: View {
             Text(inviteError ?? "")
         }
         .task(id: membersRefreshID) {
-            do {
-                let profiles = try await loadOtherResidents()
-                try Task.checkCancellation()
+            guard scenePhase == .active else { return }
 
-                otherResidents = profiles
-                membersLoadError = nil
-            } catch {
-                guard !Task.isCancelled else { return }
-                membersLoadError = "Falha ao carregar os moradores: \(error.localizedDescription)"
+            while !Task.isCancelled {
+                do {
+                    let profiles = try await loadOtherResidents()
+                    try Task.checkCancellation()
+
+                    otherResidents = profiles
+                    membersLoadError = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+
+                    membersLoadError =
+                        "Falha ao carregar os moradores: \(error.localizedDescription)"
+                }
+
+                do {
+                    try await Task.sleep(for: .seconds(15))
+                } catch {
+                    return
+                }
             }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
         ) { _ in
-            membersRefreshID = UUID()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            if scenePhase == .active {
                 membersRefreshID = UUID()
             }
+        }
+        .onChange(of: scenePhase) { _, _ in
+            membersRefreshID = UUID()
         }
     }
     /// Prepares the household share and presents it, or shows an alert if it fails.
