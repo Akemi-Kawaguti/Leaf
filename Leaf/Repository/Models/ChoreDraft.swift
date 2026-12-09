@@ -15,6 +15,5 @@ struct ChoreDraft {
     let title: String
     let iconKey: String
     let scheduledDate: Date?
-    let isPriority: Bool
     let repeatDays: Set<WeekDay>
 }

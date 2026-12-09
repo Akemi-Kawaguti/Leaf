@@ -122,14 +122,12 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     /// Copies the editable draft fields into the task record in memory.
-    ///
-    /// Replaces the title, icon, priority, and repeat days. A `nil` scheduled date clears any date already stored on the record.
+    /// A `nil` scheduled date clears any date already stored on the record.
     private func apply(_ draft: ChoreDraft, to record: CKRecord) {
         record["title"] = draft.title
         record["iconKey"] = draft.iconKey
-        record["priority"] = NSNumber(value: draft.isPriority)
         record["repeatDays"] = draft.repeatDays.map(\.rawValue).sorted()
-        
+
         if let scheduledDate = draft.scheduledDate {
             record["scheduledDate"] = scheduledDate
         } else {

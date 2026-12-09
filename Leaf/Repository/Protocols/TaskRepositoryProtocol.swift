@@ -15,7 +15,7 @@ protocol TaskRepositoryProtocol {
     
     /// Creates a pending task in the current user's household.
     ///
-    /// - Parameter draft: The title, icon, priority, repeat days and schedule for the new task.
+    /// - Parameter draft: The title, icon, repeat days and schedule for the new task.
     /// - Throws: `CloudKitError.cannotFindHousehold` if the user has no household,
     ///   or a CloudKit error if the household lookup or save fails.
     func createTask(_ draft: ChoreDraft) async throws

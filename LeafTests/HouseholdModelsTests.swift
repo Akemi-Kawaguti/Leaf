@@ -71,7 +71,6 @@ struct HouseholdModelsTests {
             title: "Lixo",
             iconKey: "Trash",
             scheduledDate: nil,
-            isPriority: false,
             repeatDays: [.wednesday, .monday, .friday]
         )
 
@@ -90,7 +89,6 @@ struct HouseholdModelsTests {
             title: "Lixo",
             iconKey: "Trash",
             scheduledDate: nil,
-            isPriority: false,
             repeatDays: []
         )
 

@@ -440,7 +440,6 @@ private struct TaskListContent: View {
             memberName: resident?.name ?? "Morador",
             memberAvatar: resident?.avatar ?? "Avatar1",
             memberColor: resident?.color ?? "postItBlue",
-            isPriority: (record["priority"] as? NSNumber)?.boolValue ?? false,
             isCompleted: model.completedTasks.contains {
                 $0.recordID == record.recordID
             }

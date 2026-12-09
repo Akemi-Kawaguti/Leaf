@@ -8,11 +8,11 @@
 import SwiftUI
 import CloudKit
 
-/// A sheet that creates a task, or edits an existing one.
+/// A sheet that creates a task or edits an existing one.
 ///
-/// The user enters a title of 3 to 50 characters, chooses an icon, and can
-/// schedule the task, repeat it on weekdays and mark it as a priority. When
-/// editing, the sheet can also delete the task.
+/// The user enters a title of 3 to 50 characters, chooses an icon,
+/// and can schedule the task or select the days on which it repeats.
+/// When editing, the user can also delete the task.
 struct SheetAddTask: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -119,14 +119,7 @@ struct SheetAddTask: View {
 
                 iconSection
                 schedulingSection
-
-                if isEditing {
-                    recurrenceSection
-                    prioritySection
-                } else {
-                    prioritySection
-                    recurrenceSection
-                }
+                recurrenceSection
 
                 if let error = editor.saveError {
                     errorRow(error.leafMessage)
@@ -243,17 +236,6 @@ struct SheetAddTask: View {
             }
         } header: {
             sectionTitle("Agendamento")
-        }
-    }
-
-    // MARK: - Priority
-
-    private var prioritySection: some View {
-        Section {
-            Toggle("Tarefa prioritária", isOn: $editor.isPriority)
-                .listRowBackground(panel)
-        } header: {
-            sectionTitle("Prioridade")
         }
     }
 
