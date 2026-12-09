@@ -129,7 +129,7 @@ struct SheetAddTask: View {
                 }
 
                 if let error = editor.saveError {
-                    errorRow(error.localizedDescription)
+                    errorRow(error.leafMessage)
                 }
 
                 if let onDelete {

@@ -95,8 +95,8 @@ struct AppRootView: View {
             guard !Task.isCancelled, inbox.pending?.id == invitation.id else {
                 return
             }
-            
-            invitationError = error.localizedDescription
+
+            invitationError = error.leafMessage
         }
     }
 }

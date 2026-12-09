@@ -105,7 +105,7 @@ struct HouseholdTasksScreen: View {
             )
         } catch {
             guard !Task.isCancelled else { return }
-            setupError = error.localizedDescription
+            setupError = error.leafMessage
         }
     }
 }
@@ -222,7 +222,7 @@ private struct TaskListContent: View {
                     }
 
                     if let error = model.loadError {
-                        Text("Falha ao atualizar as tarefas: \(error.localizedDescription)")
+                        Text("Falha ao atualizar as tarefas: \(error.leafMessage)")
                             .foregroundStyle(.secondary)
 
                         Button("Tentar novamente") {
@@ -372,7 +372,7 @@ private struct TaskListContent: View {
             task: card,
             canManage: canManage,
             isBusy: model.busyTaskIDs.contains(task.recordID),
-            errorMessage: model.mutationError?.localizedDescription,
+            errorMessage: model.mutationError?.leafMessage,
             onEdit: { showEditTask = true },
             onComplete: {
                 Task {
@@ -466,7 +466,7 @@ private struct TaskListContent: View {
             residentsError = nil
         } catch {
             guard !Task.isCancelled else { return }
-            residentsError = error.localizedDescription
+            residentsError = error.leafMessage
         }
     }
 }

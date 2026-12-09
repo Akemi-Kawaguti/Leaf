@@ -15,6 +15,7 @@ struct InviteMembersButton: View {
     let repository: any TaskRepositoryProtocol
     
     @State private var shareToPresent: CKShare? = nil
+    @State private var invitationError: String?
     
     var body: some View {
         Button("Convidar") {
@@ -22,7 +23,7 @@ struct InviteMembersButton: View {
                 do {
                     shareToPresent = try await repository.prepareHouseholdShare()
                 } catch {
-                    print("Failed to prepare household invitation: ", error)
+                    invitationError = error.leafMessage
                 }
             }
         }
@@ -35,6 +36,17 @@ struct InviteMembersButton: View {
             if let share = shareToPresent {
                 HouseholdSharingView(share: share)
             }
+        }
+        .alert(
+            "Não foi possível abrir o convite.",
+            isPresented: Binding(
+                get: { invitationError != nil },
+                set: { if !$0 { invitationError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(invitationError ?? "")
         }
     }
 }

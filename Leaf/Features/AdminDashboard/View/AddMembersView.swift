@@ -174,8 +174,7 @@ struct AddMembersView: View {
                 } catch {
                     guard !Task.isCancelled else { return }
 
-                    membersLoadError =
-                        "Falha ao carregar os moradores: \(error.localizedDescription)"
+                    membersLoadError = "Falha ao carregar os moradores: \(error.leafMessage)"
                 }
 
                 do {
@@ -205,7 +204,7 @@ struct AddMembersView: View {
         do {
             shareToPresent = try await repository.prepareHouseholdShare()
         } catch {
-            inviteError = error.localizedDescription
+            inviteError = error.leafMessage
         }
     }
 }
