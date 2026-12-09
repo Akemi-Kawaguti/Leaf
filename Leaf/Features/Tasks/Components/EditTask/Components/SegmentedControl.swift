@@ -9,65 +9,54 @@ import SwiftUI
 
 /// A two-segment control that switches between pending and completed tasks.
 struct SegmentedControl: View {
-
+    
+    @Environment(\.colorScheme) private var colorScheme
+    
     /// The selected section.
     @Binding var selection: TaskSection
-
+    @Namespace private var animation
+    
     /// The task lists the control switches between.
-    enum TaskSection {
+    enum TaskSection: String, CaseIterable {
         /// Tasks still to do ("A fazer").
-        case toDo
+        case toDo = "A Fazer"
         /// Completed tasks ("Concluídas").
-        case completed
+        case completed = "Concluídas"
     }
-
+    
     var body: some View {
-        HStack(spacing: 0) {
-            segment(
-                title: "A fazer",
-                section: .toDo
-            )
-
-            segment(
-                title: "Concluídas",
-                section: .completed
-            )
-        }
-        .padding(3)
-        .background(Color(.systemGray5))
-        .clipShape(Capsule())
-    }
-
-    /// One segment, highlighted when it is selected.
-    private func segment(
-        title: String,
-        section: TaskSection
-    ) -> some View {
-        Button {
-            withAnimation(.easeInOut(duration: 0.2)) {
-                selection = section
-            }
-        } label: {
-            Text(title)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 28)
-                .background {
-                    if selection == section {
-                        Capsule()
-                            .fill(Color(.systemBackground))
+        HStack(spacing: 5) {
+            ForEach(TaskSection.allCases, id: \.self) { tab in
+                Text(tab.rawValue)
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.primary)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity)
+                    .background {
+                        if selection == tab {
+                            Capsule()
+                                .fill(Color(uiColor: colorScheme == .dark ? .systemGray2 : .white))
+                                .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+                                .matchedGeometryEffect(id: "background", in: animation)
+                        }
                     }
-                }
-                .contentShape(Capsule())
+                    .contentShape(Capsule())
+                    .onTapGesture {
+                        withAnimation(.snappy(duration: 0.3)) {
+                            selection = tab
+                        }
+                    }
+            }
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(4)
+        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
     }
 }
 
 #Preview {
-    @Previewable @State var selection = SegmentedControl.TaskSection.toDo
-
+    @Previewable @State var selection: SegmentedControl.TaskSection = .toDo
+    
     VStack {
         SegmentedControl(selection: $selection)
     }
