@@ -52,7 +52,7 @@ struct TaskCard: View {
                 Spacer()
 
                 VStack(spacing: 2) {
-                    Image(memberAvatar)
+                    Image(Face.postItAssetName(forAvatar: memberAvatar))
                         .resizable()
                         .scaledToFit()
                         .frame(width: 36, height: 36)
@@ -88,4 +88,3 @@ struct TaskCard: View {
     )
     .padding()
 }
-
