@@ -321,23 +321,42 @@ private struct TaskListContent: View {
         }
     }
 
-    /// Buttons that filter the tasks by creator.
+    /// Filters tasks by resident. Tapping the selected resident clears the filter.
     private var residentFilter: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                Button("Todos") {
-                    model.selectedResident = nil
-                }
-                .buttonStyle(.bordered)
-                .tint(model.selectedResident == nil ? .accentColor : .secondary)
-
+            HStack(spacing: 12) {
                 ForEach(residents) { resident in
-                    Button(resident.name) {
-                        model.selectedResident = resident
+                    let isSelected = model.selectedResident?.id == resident.id
+                    let isCurrentResident = resident.accountRecordName == session.accountID.recordName
+                    let displayName = isCurrentResident ? "Você" : resident.name
+
+                    Button {
+                        model.selectedResident = isSelected ? nil : resident
+                    } label: {
+                        VStack(spacing: 6) {
+                            Image(resident.face.assetName)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 52, height: 52)
+                                .padding(4)
+                                .overlay {
+                                    if isSelected {
+                                        Circle()
+                                            .strokeBorder(Color.accentColor, lineWidth: 2)
+                                    }
+                                }
+                                .accessibilityHidden(true)
+
+                            Text(displayName)
+                                .font(.caption.weight(isSelected ? .bold : .medium))
+                                .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(width: 64)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.bordered)
-                    .tint(model.selectedResident?.id == resident.id
-                          ? .accentColor : .secondary)
+                    .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 16)
