@@ -35,9 +35,7 @@ struct HomeTaskCard: View {
 
             Spacer(minLength: 0)
 
-            Image(task.icon)
-                .resizable()
-                .scaledToFit()
+            TaskIconView(key: task.icon)
                 .frame(width: 76, height: 76)
                 .opacity(0.55)
                 .accessibilityHidden(true)
