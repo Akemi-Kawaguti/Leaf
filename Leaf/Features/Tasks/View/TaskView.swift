@@ -395,11 +395,13 @@ private struct TaskListContent: View {
                     refreshID = UUID()
                 },
                 onDelete: {
-                    let deleted = await model.delete(task)
+                    let deleted = try await model.deleteIfAllowed(task)
+
                     if deleted {
                         showEditTask = false
                         selectedCard = nil
                     }
+
                     return deleted
                 }
             )

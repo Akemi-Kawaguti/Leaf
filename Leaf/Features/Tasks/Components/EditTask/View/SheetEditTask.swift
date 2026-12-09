@@ -19,7 +19,7 @@ struct SheetEditTask: View {
     /// Called after the task is saved.
     let onSaved: () -> Void
     /// Deletes the task and returns whether it succeeded.
-    let onDelete: () async -> Bool
+    let onDelete: () async throws -> Bool
 
     var body: some View {
         SheetAddTask(
