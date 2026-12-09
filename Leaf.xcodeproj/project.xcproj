@@ -11,6 +11,7 @@
     ],
   },
   "files": [
+    { "kind": "folder", "path": "CloudKit", "target-membership": [ "Leaf" ] },
     {
       "kind": "folder",
       "path": "Leaf",

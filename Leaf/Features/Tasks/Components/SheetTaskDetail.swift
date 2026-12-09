@@ -57,9 +57,7 @@ struct SheetTaskDetail: View {
                     
                     HStack(alignment: .bottom) {
                         
-                        Image(task.icon)
-                            .resizable()
-                            .scaledToFit()
+                        TaskIconView(key: task.icon)
                             .frame(width: 90, height: 85)
                             .opacity(0.65)
                         
