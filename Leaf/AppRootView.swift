@@ -16,6 +16,7 @@ struct AppRootView: View {
     
     @State private var invitationError: String?
     @State private var retryID = UUID()
+    @Environment(\.scenePhase) private var scenePhase
     
     private let repository = CloudKitTaskRepository()
     
@@ -65,6 +66,16 @@ struct AppRootView: View {
         )) {
             guard let invitation = inbox.pending else { return }
             await accept(invitation)
+        }
+        .task(id: showsMain) {
+            guard showsMain else { return }
+            await NotificationPermission.requestIfNeeded()
+            await TaskNotificationService.shared.refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active && showsMain {
+                TaskNotificationService.shared.refreshInBackground()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .householdWasDeleted)) { _ in
             selectedTab = .home
