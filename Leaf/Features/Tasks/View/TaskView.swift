@@ -210,14 +210,15 @@ private struct TaskListContent: View {
                             Text(homeSectionTitle)
                                 .font(.title2.bold())
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal)
                     } else {
                         if !residents.isEmpty {
                             residentFilter
+                                .padding(.top)
                         }
 
                         SegmentedControl(selection: $selectedSection)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal)
                     }
 
                     if let error = model.loadError {
@@ -261,7 +262,7 @@ private struct TaskListContent: View {
                                     .buttonStyle(.plain)
                                 }
                             }
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal)
                             .padding(.vertical, 8)
                         } else {
                             TaskGrid(
@@ -274,7 +275,7 @@ private struct TaskListContent: View {
                     }
                 }
                 .navigationTitle(mode == .home ? "Leaf" : "Tarefas")
-                .navigationBarTitleDisplayMode(.large)
+                .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar {
                     if mode == .tasks {
                         AppToolbar(
