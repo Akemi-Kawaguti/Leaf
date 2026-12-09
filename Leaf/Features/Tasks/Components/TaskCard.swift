@@ -45,9 +45,7 @@ struct TaskCard: View {
 
             HStack(alignment: .bottom) {
 
-                Image(icon)
-                    .resizable()
-                    .scaledToFit()
+                TaskIconView(key: icon)
                     .frame(width: 90, height: 80)
                     .opacity(0.65)
 
