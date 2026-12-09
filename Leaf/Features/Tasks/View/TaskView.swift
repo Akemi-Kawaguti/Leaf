@@ -43,31 +43,36 @@ struct HouseholdTasksScreen: View {
     @State private var setupID = UUID()
 
     var body: some View {
-        Group {
-            if let session {
-                TaskListContent(session: session, repository: repository, mode: mode)
-            } else if let setupError {
-                ContentUnavailableView {
-                    Label("Tarefas indisponíveis", systemImage: "exclamationmark.circle")
-                } description: {
-                    Text(setupError)
-                } actions: {
-                    Button("Tentar novamente") {
-                        setupID = UUID()
+        ZStack {
+            Color.appBg
+                .ignoresSafeArea()
+            
+            Group {
+                if let session {
+                    TaskListContent(session: session, repository: repository, mode: mode)
+                } else if let setupError {
+                    ContentUnavailableView {
+                        Label("Tarefas indisponíveis", systemImage: "exclamationmark.circle")
+                    } description: {
+                        Text(setupError)
+                    } actions: {
+                        Button("Tentar novamente") {
+                            setupID = UUID()
+                        }
                     }
+                } else {
+                    ProgressView("Carregando residência…")
                 }
-            } else {
-                ProgressView("Carregando residência…")
             }
-        }
-        .task(id: setupID) {
-            await loadSession()
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
-        ) { _ in
-            if session == nil {
-                setupID = UUID()
+            .task(id: setupID) {
+                await loadSession()
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
+            ) { _ in
+                if session == nil {
+                    setupID = UUID()
+                }
             }
         }
     }
@@ -189,110 +194,115 @@ private struct TaskListContent: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                if mode == .home {
-                    VStack(alignment: .leading, spacing: 16) {
-                        HomeWeekPicker(
-                            selectedDay: homeDay,
-                            timeZone: session.timeZone,
-                            onSelect: { homeDay = $0 }
-                        )
-
-                        Text(homeSectionTitle)
-                            .font(.title2.bold())
-                    }
-                    .padding(.horizontal, 16)
-                } else {
-                    if !residents.isEmpty {
-                        residentFilter
-                    }
-
-                    SegmentedControl(selection: $selectedSection)
-                        .padding(.horizontal, 16)
-                }
-
-                if let error = model.loadError {
-                    Text("Falha ao atualizar as tarefas: \(error.localizedDescription)")
-                        .foregroundStyle(.secondary)
-
-                    Button("Tentar novamente") {
-                        refreshID = UUID()
-                    }
-                }
-
-                if model.failureCount > 0 {
-                    Text("Alguns registros não foram carregados.")
-                        .foregroundStyle(.secondary)
-                }
-
-                if let residentsError {
-                    Text("Falha ao carregar os moradores: \(residentsError)")
-                        .foregroundStyle(.secondary)
-                }
-
-                if model.isLoading && records.isEmpty {
-                    ProgressView()
-                } else if records.isEmpty && model.loadError == nil
-                            && model.failureCount == 0 {
-                    Text(selectedSection == .toDo
-                         ? "Nenhuma tarefa a fazer neste dia."
-                         : "Nenhuma tarefa concluída neste dia.")
-                        .foregroundStyle(.secondary)
-                }
-
-                ScrollView(showsIndicators: false) {
+            ZStack {
+                Color.appBg
+                    .ignoresSafeArea()
+                
+                VStack(spacing: 16) {
                     if mode == .home {
-                        LazyVStack(spacing: 12) {
-                            ForEach(records.map(makeCard)) { card in
-                                Button {
-                                    selectedCard = card
-                                } label: {
-                                    HomeTaskCard(task: card)
-                                }
-                                .buttonStyle(.plain)
-                            }
+                        VStack(alignment: .leading, spacing: 16) {
+                            HomeWeekPicker(
+                                selectedDay: homeDay,
+                                timeZone: session.timeZone,
+                                onSelect: { homeDay = $0 }
+                            )
+
+                            Text(homeSectionTitle)
+                                .font(.title2.bold())
                         }
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
                     } else {
-                        TaskGrid(
-                            tasks: records.map(makeCard),
-                            onTaskTap: { selectedCard = $0 }
-                        )
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 8)
+                        if !residents.isEmpty {
+                            residentFilter
+                        }
+
+                        SegmentedControl(selection: $selectedSection)
+                            .padding(.horizontal, 16)
+                    }
+
+                    if let error = model.loadError {
+                        Text("Falha ao atualizar as tarefas: \(error.localizedDescription)")
+                            .foregroundStyle(.secondary)
+
+                        Button("Tentar novamente") {
+                            refreshID = UUID()
+                        }
+                    }
+
+                    if model.failureCount > 0 {
+                        Text("Alguns registros não foram carregados.")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if let residentsError {
+                        Text("Falha ao carregar os moradores: \(residentsError)")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if model.isLoading && records.isEmpty {
+                        ProgressView()
+                    } else if records.isEmpty && model.loadError == nil
+                                && model.failureCount == 0 {
+                        Text(selectedSection == .toDo
+                             ? "Nenhuma tarefa a fazer neste dia."
+                             : "Nenhuma tarefa concluída neste dia.")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    ScrollView(showsIndicators: false) {
+                        if mode == .home {
+                            LazyVStack(spacing: 12) {
+                                ForEach(records.map(makeCard)) { card in
+                                    Button {
+                                        selectedCard = card
+                                    } label: {
+                                        HomeTaskCard(task: card)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                        } else {
+                            TaskGrid(
+                                tasks: records.map(makeCard),
+                                onTaskTap: { selectedCard = $0 }
+                            )
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 8)
+                        }
                     }
                 }
-            }
-            .navigationTitle(mode == .home ? "Leaf" : "Tarefas")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                if mode == .tasks {
-                    AppToolbar(
-                        onNotificacoes: {},
-                        onAdicionar: { showAddTask = true }
-                    )
+                .navigationTitle(mode == .home ? "Leaf" : "Tarefas")
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    if mode == .tasks {
+                        AppToolbar(
+                            onNotificacoes: {},
+                            onAdicionar: { showAddTask = true }
+                        )
+                    }
                 }
-            }
-            .sheet(isPresented: $showAddTask) {
-                SheetAddTask(repository: repository) {
-                    showAddTask = false
-                    refreshID = UUID()
+                .sheet(isPresented: $showAddTask) {
+                    SheetAddTask(repository: repository) {
+                        showAddTask = false
+                        refreshID = UUID()
+                    }
+                    .environment(\.timeZone, session.timeZone)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
                 }
-                .environment(\.timeZone, session.timeZone)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-            }
-            .sheet(item: $selectedCard, onDismiss: { showEditTask = false }) { card in
-                if let task = (model.pendingTasks + model.completedTasks)
-                    .first(where: { $0.recordID == card.id }) {
-                    detail(for: task)
-                } else {
-                    ContentUnavailableView(
-                        "Tarefa indisponível",
-                        systemImage: "checklist",
-                        description: Text("A lista da residência foi atualizada.")
-                    )
+                .sheet(item: $selectedCard, onDismiss: { showEditTask = false }) { card in
+                    if let task = (model.pendingTasks + model.completedTasks)
+                        .first(where: { $0.recordID == card.id }) {
+                        detail(for: task)
+                    } else {
+                        ContentUnavailableView(
+                            "Tarefa indisponível",
+                            systemImage: "checklist",
+                            description: Text("A lista da residência foi atualizada.")
+                        )
+                    }
                 }
             }
         }
