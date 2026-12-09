@@ -8,9 +8,10 @@
 import Foundation
 import UIKit
 import CloudKit
+import UserNotifications
 
 /// Configures household change notifications and connects new scenes to the delegate that handles CloudKit invitations.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     
     /// The repository used to register household subscriptions.
     private let repository: any TaskRepositoryProtocol = CloudKitTaskRepository()
@@ -30,6 +31,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ///
     /// Subscription registration continues asynchronously after launch.
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]?) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
         application.registerForRemoteNotifications()
         
         Task {
@@ -65,6 +67,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         
         NotificationCenter.default.post(name: .householdDatabaseDidChange, object: nil)
         
-        completionHandler(.noData)
+        // The push is silent: turn the change into task notifications.
+        Task {
+            await TaskNotificationService.shared.refresh()
+            completionHandler(.newData)
+        }
+    }
+    
+    /// Shows task notifications as banners while Leaf is open.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }

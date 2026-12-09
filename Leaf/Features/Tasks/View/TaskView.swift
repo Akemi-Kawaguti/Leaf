@@ -11,6 +11,7 @@ struct TaskView: View {
     }
 }
 
+
 /// How ``HouseholdTasksScreen`` presents the household tasks.
 enum HouseholdTasksMode {
     /// Pending tasks of a day chosen in a week picker, shown as a list of cards.
@@ -288,6 +289,7 @@ private struct TaskListContent: View {
                     SheetAddTask(repository: repository) {
                         showAddTask = false
                         refreshID = UUID()
+                        TaskNotificationService.shared.refreshInBackground()
                     }
                     .environment(\.timeZone, session.timeZone)
                     .presentationDetents([.large])
@@ -367,7 +369,7 @@ private struct TaskListContent: View {
     private func detail(for task: CKRecord) -> some View {
         let card = makeCard(task)
         let canManage = model.canManage(task)
-
+        
         return SheetTaskDetail(
             task: card,
             canManage: canManage,
@@ -378,6 +380,7 @@ private struct TaskListContent: View {
                 Task {
                     if await model.complete(task) {
                         selectedCard = nil
+                        TaskNotificationService.shared.refreshInBackground()
                         if mode == .tasks {
                             selectedSection = .completed
                         }
@@ -393,15 +396,15 @@ private struct TaskListContent: View {
                     showEditTask = false
                     selectedCard = nil
                     refreshID = UUID()
+                    TaskNotificationService.shared.refreshInBackground()
                 },
                 onDelete: {
-                    let deleted = try await model.deleteIfAllowed(task)
-
+                    let deleted = await model.delete(task)
                     if deleted {
+                        TaskNotificationService.shared.refreshInBackground()
                         showEditTask = false
                         selectedCard = nil
                     }
-
                     return deleted
                 }
             )
