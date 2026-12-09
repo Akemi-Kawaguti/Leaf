@@ -21,11 +21,11 @@ struct SheetAddTask: View {
     @State private var repeatsTask: Bool
     @State private var confirmDelete = false
     @State private var isDeleting = false
-    @State private var deleteFailed = false
+    @State private var deleteError: String?
 
     private let isEditing: Bool
     private let onSaved: () -> Void
-    private let onDelete: (() async -> Bool)?
+    private let onDelete: (() async throws -> Bool)?
 
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
 
@@ -51,7 +51,7 @@ struct SheetAddTask: View {
     init(
         repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
         task: CKRecord? = nil,
-        onDelete: (() async -> Bool)? = nil,
+        onDelete: (() async throws -> Bool)? = nil,
         onSaved: @escaping () -> Void = {}
     ) {
         let model = TaskEditorViewModel(repository: repository, task: task)
@@ -129,15 +129,15 @@ struct SheetAddTask: View {
                 }
 
                 if let error = editor.saveError {
-                    errorRow(error.localizedDescription)
+                    errorRow(error.leafMessage)
                 }
 
                 if let onDelete {
                     deleteSection(onDelete)
                 }
 
-                if deleteFailed {
-                    errorRow("Não foi possível excluir a tarefa.")
+                if let deleteError {
+                    errorRow(deleteError)
                 }
             }
             .formStyle(.grouped)
@@ -343,7 +343,7 @@ struct SheetAddTask: View {
     // MARK: - Delete and save
 
     private func deleteSection(
-        _ onDelete: @escaping () async -> Bool
+        _ onDelete: @escaping () async throws -> Bool
     ) -> some View {
         Section {
             Button("Deletar Tarefa", role: .destructive) {
@@ -359,12 +359,25 @@ struct SheetAddTask: View {
                     guard !isDeleting, !editor.isSaving else { return }
 
                     isDeleting = true
-                    deleteFailed = false
+                    deleteError = nil
 
                     Task {
-                        let deleted = await onDelete()
-                        isDeleting = false
-                        deleteFailed = !deleted
+                        defer { isDeleting = false }
+
+                        do {
+                            let deleted = try await onDelete()
+
+                            if !deleted {
+                                deleteError = """
+                                A exclusão está indisponível. Confira se você criou \
+                                esta tarefa e se outra alteração está em andamento.
+                                """
+                            }
+                        } catch is CancellationError {
+                            return
+                        } catch {
+                            deleteError = error.leafMessage
+                        }
                     }
                 }
 

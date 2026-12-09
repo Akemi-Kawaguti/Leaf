@@ -240,7 +240,7 @@ struct OnboardingFlowView: View {
             entry = .guest(name: name, face: face)
         } catch {
             guard !Task.isCancelled else { return }
-            entry = .failed(error.localizedDescription)
+            entry = .failed(error.leafMessage)
         }
     }
 
@@ -314,7 +314,7 @@ struct OnboardingFlowView: View {
             }
         } catch {
             guard !Task.isCancelled else { return }
-            submissionError = error.localizedDescription
+            submissionError = error.leafMessage
         }
     }
 }

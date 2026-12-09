@@ -36,7 +36,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             do {
                 try await repository.registerHouseholdSubscriptions()
             } catch {
-                print("Failed to register household subscriptions: ", error)
+                #if DEBUG
+                print("[Leaf] Falha ao registrar as notificações da residência: \(error.leafMessage)")
+                print("[Leaf] Detalhe técnico: \(String(reflecting: error))")
+                #endif
             }
         }
         

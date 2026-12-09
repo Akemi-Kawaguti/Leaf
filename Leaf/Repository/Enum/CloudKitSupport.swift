@@ -19,6 +19,11 @@ enum CloudKitSupport {
         } catch let error as HouseholdRepositoryError {
             throw error
         } catch let ckError as CKError {
+            #if DEBUG
+            print("[Leaf/CloudKit] \(ckError.leafMessage)")
+            print("[Leaf/CloudKit] Código \(ckError.code.rawValue): \(ckError.localizedDescription)")
+            #endif
+
             throw mapError(ckError, recordID: recordID())
         }
     }

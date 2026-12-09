@@ -42,10 +42,10 @@ struct ManagementView: View {
                 detail: "Conclua a configuração do perfil e da residência para ver a gestão."
             )
 
-        case .failed:
+        case .failed(let error):
             message(
                 "Não foi possível carregar a gestão.",
-                detail: "Verifique sua conexão e o iCloud e tente novamente."
+                detail: error.leafMessage
             )
         }
     }
@@ -174,13 +174,23 @@ private struct ManagementContentView: View {
             "Não foi possível remover o membro.",
             isPresented: $showsRemovalError
         ) {
-            Button("OK") { members.clearRemovalError() }
+            Button("OK") {
+                members.clearRemovalError()
+            }
+        } message: {
+            if let error = members.removalError {
+                Text(error.leafMessage)
+            }
         }
         .alert(
             "Não foi possível abrir o convite.",
             isPresented: invitationErrorBinding
         ) {
-            Button("OK") {}
+            Button("OK", role: .cancel) {}
+        } message: {
+            if let error = invitation.invitationError {
+                Text(error.leafMessage)
+            }
         }
     }
 
@@ -194,6 +204,12 @@ private struct ManagementContentView: View {
                     .font(AppFont.title2Emphasized)
                 Text("Acompanhe o andamento das tarefas na residência.")
                     .font(AppFont.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            
+            if let error = report.loadError {
+                Text("Não foi possível atualizar o relatório: \(error.leafMessage)")
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
@@ -243,7 +259,11 @@ private struct ManagementContentView: View {
     private var invitationErrorBinding: Binding<Bool> {
         Binding(
             get: { invitation.invitationError != nil },
-            set: { _ in }
+            set: { isPresented in
+                if !isPresented {
+                    invitation.clearInvitationError()
+                }
+            }
         )
     }
 }

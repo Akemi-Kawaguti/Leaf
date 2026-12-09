@@ -20,6 +20,12 @@ struct MembersSectionView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+            
+            if let error = viewModel.loadError {
+                Text("Não foi possível carregar os moradores: \(error.leafMessage)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
 
             if viewModel.isRemovalModeActive {
                 removalBanner
@@ -59,7 +65,7 @@ struct MembersSectionView: View {
                     } catch is CancellationError {
                         return
                     } catch {
-                        deleteError = error.localizedDescription
+                        deleteError = error.leafMessage
                     }
                 }
             }

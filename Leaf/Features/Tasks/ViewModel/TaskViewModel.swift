@@ -183,26 +183,36 @@ final class TaskViewModel {
     ///   manage it, if it is already busy, or if the request failed. In that case,
     ///   ``mutationError`` describes the failure.
     func delete(_ task: CKRecord) async -> Bool {
+        do {
+            return try await deleteIfAllowed(task)
+        } catch {
+            return false
+        }
+    }
+
+    func deleteIfAllowed(_ task: CKRecord) async throws -> Bool {
         guard canManage(task),
               busyTaskIDs.insert(task.recordID).inserted else {
             return false
         }
-        
+
+        defer {
+            busyTaskIDs.remove(task.recordID)
+        }
+
         mutationError = nil
-        
+
         do {
             let deletedID = try await repository.deleteTask(id: task.recordID)
-            
+
             pendingTasks.removeAll { $0.recordID == deletedID }
             completedTasks.removeAll { $0.recordID == deletedID }
         } catch {
             mutationError = error
-            busyTaskIDs.remove(task.recordID)
-            return false
+            throw error
         }
-        
+
         await reload()
-        busyTaskIDs.remove(task.recordID)
         return true
     }
 }
