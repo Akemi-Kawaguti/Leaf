@@ -12,31 +12,35 @@ struct WelcomeView: View {
     let onOnboarding2: () -> Void
     
     var body: some View {
-        
-        VStack {
-            Spacer()
+        ZStack {
+            Color.appBg
+                .ignoresSafeArea()
             
-            Text("Bem vindo(a)\nao Leaf")
-                .font(AppFont.largeTitle)
-                .multilineTextAlignment(.center)
-            
-            Spacer()
-            
-            Image ("AntLeaf")
-            
-            Spacer()
-            
-            Text("Dividir \(Text("tarefas").foregroundStyle(.accent).bold()) as\ntorna mais leves!")
-                .font(AppFont.title2)
-                .multilineTextAlignment(.center)
-            
-            Spacer()
-            
-            ComponentButton(textButton: "O que o app faz?") {
-                onOnboarding2()
+            VStack {
+                Spacer()
+                
+                Text("Bem vindo(a)\nao Leaf")
+                    .font(AppFont.largeTitle)
+                    .multilineTextAlignment(.center)
+                
+                Spacer()
+                
+                Image ("AntLeaf")
+                
+                Spacer()
+                
+                Text("Dividir \(Text("tarefas").foregroundStyle(.accent).bold()) as\ntorna mais leves!")
+                    .font(AppFont.title2)
+                    .multilineTextAlignment(.center)
+                
+                Spacer()
+                
+                ComponentButton(textButton: "O que o app faz?") {
+                    onOnboarding2()
+                }
             }
+            .padding()
         }
-        .padding()
     }
 }
 

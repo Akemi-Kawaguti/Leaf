@@ -46,33 +46,9 @@ struct OnboardingFlowView: View {
                         }
 
                     case .resultsIntro:
-                        VStack(spacing: 24) {
-                            Spacer()
-
-                            Text("Visualize seu resultado")
-                                .font(AppFont.largeTitle)
-
-                            Spacer()
-
-                            Image("ChartImage")
-                                .resizable()
-                                .scaledToFit()
-                                .accessibilityHidden(true)
-
-                            Spacer()
-
-                            Text("Veja as tarefas concluídas e quais ainda precisam ser feitas.")
-                                .font(AppFont.title2)
-
-                            Spacer()
-
-                            ComponentButton(textButton: "Comece a usar") {
-                                path.append(.ownerProfile)
-                            }
-                        }
-                        .multilineTextAlignment(.center)
-                        .padding()
-
+                        ResultsOnboardingIntro(onResults: {
+                            path.append(.ownerProfile)
+                        })
                     case .ownerProfile:
                         profile(for: .owner)
 
