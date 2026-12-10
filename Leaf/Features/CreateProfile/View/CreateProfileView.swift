@@ -42,20 +42,119 @@ struct CreateProfileView: View {
         self.onAddMembers = onAddMembers
     }
 
-    /// The typed name without surrounding whitespace.
+    /// The name to save: trimmed, with single spaces between words.
     private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        ResidentNameValidator.normalized(name)
+    }
+
+    /// The reason why the name can't be saved, or `nil` if it is valid.
+    ///
+    /// The continue button is disabled while there is an issue. See ``ResidentNameValidator``.
+    private var nameIssue: TextValidationIssue? {
+        ResidentNameValidator.issue(in: name)
     }
 
     var body: some View {
-        ProfileFormView(
-            title: "Faça seu perfil",
-            subtitle: "Escolha um nome e um Leafmoji para você.",
-            buttonTitle: continueTitle,
-            name: $name,
-            face: $selectedFace,
-            onSubmit: saveProfileAndContinue
-        )
+
+        VStack(alignment: .leading, spacing: 0) {
+
+            VStack(alignment: .leading, spacing: 8) {
+
+                Text("Faça seu perfil")
+                    .font(.custom("Grandstander-ExtraBold", size: 30))
+                    .foregroundStyle(.primary)
+
+                Text("Escolha um nome e um Leafmoji para você.")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 12)
+            .background(Color("appBg"))
+            .zIndex(1)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+
+                    ProfilePhoto(imageName: selectedFace.assetName)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+
+                    VStack(alignment: .leading, spacing: 20) {
+
+                        Text("Escolha um Leafmoji")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.primary)
+
+                        FaceOptions(selectedFace: $selectedFace)
+                    }
+                    .padding(.top, 38)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Nome")
+                            .font(.custom("RedondPro-Bold", size: 16))
+                            .foregroundStyle(.primary)
+
+                        TextField(
+                            "",
+                            text: $name,
+                            prompt: Text("Seu nome")
+                                .font(.custom("RedondPro-Regular", size: 15))
+                                .foregroundStyle(Color.gray.opacity(0.6))
+                        )
+                        .font(.custom("RedondPro-Regular", size: 15))
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .frame(height: 52)
+                        .background(Color("BgLabel"))
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .onChange(of: name) { _, newValue in
+                            let clean = ResidentNameValidator.sanitize(newValue)
+                            if clean != newValue {
+                                name = clean
+                            }
+                        }
+
+                        HStack(alignment: .firstTextBaseline) {
+                            if !name.isEmpty, let nameIssue {
+                                Text(nameIssue.message)
+                                    .foregroundStyle(.red)
+                            }
+
+                            Spacer(minLength: 8)
+
+                            Text("\(name.count)/\(ResidentNameValidator.maxLength)")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.custom("RedondPro-Regular", size: 13))
+                        .padding(.horizontal, 4)
+                        .accessibilityElement(children: .combine)
+                    }
+                    .padding(.top, 12)
+                    .padding(.bottom, 20)
+                }
+            }
+            .clipped()
+            .scrollDismissesKeyboard(.interactively)
+
+            ComponentButton(
+                textButton: continueTitle
+            ) {
+                saveProfileAndContinue()
+            }
+            .disabled(nameIssue != nil)
+            .opacity(nameIssue != nil ? 0.5 : 1.0)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+            .background(Color("appBg"))
+            .zIndex(1)
+
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 20)
+        .background(Color("appBg"))
         .onAppear {
             loadInitialProfile()
         }
@@ -86,8 +185,10 @@ struct CreateProfileView: View {
     }
 
     /// Saves the profile and calls ``onAddMembers``.
+    ///
+    /// Does nothing while the name breaks a rule of ``ResidentNameValidator``.
     private func saveProfileAndContinue() {
-        guard !trimmedName.isEmpty else { return }
+        guard nameIssue == nil else { return }
 
         savedName = trimmedName
         savedAvatar = selectedFace.rawValue
