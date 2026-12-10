@@ -27,5 +27,6 @@ struct HouseholdSharingView: UIViewControllerRepresentable {
         return controller
     }
     
+    /// Does nothing: the sharing controller does not change after it is created.
     func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context) {}
 }

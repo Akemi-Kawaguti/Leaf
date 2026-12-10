@@ -17,6 +17,7 @@ struct InviteMembersButton: View {
     @State private var shareToPresent: CKShare? = nil
     @State private var invitationError: String?
     
+    /// The "Convidar" button and the sharing sheet.
     var body: some View {
         Button("Convidar") {
             Task {

@@ -16,5 +16,6 @@ extension Notification.Name {
     /// household invitation. Screens that show household data observe it to reload.
     static let householdDatabaseDidChange = Notification.Name("householdDatabaseDidChange")
     
+    /// Posted after the household was deleted, so the app returns to onboarding.
     static let householdWasDeleted = Notification.Name("householdWasDeleted")
 }

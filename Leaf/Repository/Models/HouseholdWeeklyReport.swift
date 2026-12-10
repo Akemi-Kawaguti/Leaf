@@ -8,23 +8,39 @@
 import Foundation
 import CloudKit
 
+/// How many tasks there were and how many were completed.
 struct TaskProgress {
+    /// The number of tasks.
     var total = 0
+    /// The number of completed tasks.
     var completed = 0
 }
 
+/// The progress of one day.
 struct DailyTaskProgress {
+    /// The start of the day in the household time zone.
     let day: Date
+    /// The tasks and completions of the day.
     let progress: TaskProgress
 }
 
+/// The progress of the household during one week.
 struct HouseholdWeeklyReport {
+    /// One entry for each day of the week.
     let days: [DailyTaskProgress]
+    /// The progress of each task author, keyed by account record name.
     let byAccountName: [String: TaskProgress]
+    /// How many records could not be read while building the report.
     let failureCount: Int
 }
 
 extension TaskRepositoryProtocol {
+    /// Builds the weekly report for the ISO week that contains `selectedDay`.
+    ///
+    /// - Parameters:
+    ///   - selectedDay: Any day of the week.
+    ///   - timeZone: The household time zone.
+    ///   - currentAccountID: The signed-in account.
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = timeZone

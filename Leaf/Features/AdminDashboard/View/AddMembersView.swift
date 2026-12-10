@@ -25,6 +25,7 @@ struct AddMembersView: View {
     let draftStore: any OnboardingDraftStoring
     /// Called when the user finishes onboarding.
     let onFinish: () -> Void
+    /// Loads the residents that joined, other than the current user.
     let loadOtherResidents: () async throws -> [ResidentProfile]
     
     @Environment(\.scenePhase) private var scenePhase
@@ -88,6 +89,7 @@ struct AddMembersView: View {
         .frame(width: 72)
     }
 
+    /// The members list, the invite button and the finish button.
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {

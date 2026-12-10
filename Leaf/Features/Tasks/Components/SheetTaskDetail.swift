@@ -32,6 +32,7 @@ struct SheetTaskDetail: View {
     
     private let cornerRadius: CGFloat = 22
     
+    /// The task details and the button to complete it.
     var body: some View {
         
         NavigationStack {

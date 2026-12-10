@@ -19,6 +19,7 @@ struct ProfilePhoto: View {
         colorScheme == .dark ? Color.gray.opacity(0.35) : Color.gray.opacity(0.15)
     }
 
+    /// The avatar on a circle.
     var body: some View {
         ZStack {
             Circle()

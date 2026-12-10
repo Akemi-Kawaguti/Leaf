@@ -14,6 +14,7 @@ struct OptionToggle: View {
     /// The value controlled by the switch.
     @Binding var isOn: Bool
 
+    /// The label and the toggle.
     var body: some View {
         HStack {
             Text(text)

@@ -123,6 +123,7 @@ struct UserDefaultsOnboardingDraftStore: OnboardingDraftStoring {
         suiteName.flatMap { UserDefaults(suiteName: $0) } ?? .standard
     }
 
+    /// The stored draft, or `nil` if there is none or it cannot be read.
     func load() -> OnboardingDraft? {
         guard let data = defaults.data(forKey: key) else {
             return nil
@@ -131,6 +132,7 @@ struct UserDefaultsOnboardingDraftStore: OnboardingDraftStoring {
         return try? JSONDecoder().decode(OnboardingDraft.self, from: data)
     }
 
+    /// Replaces the stored draft.
     func save(_ draft: OnboardingDraft) {
         guard let data = try? JSONEncoder().encode(draft) else {
             return
@@ -139,6 +141,7 @@ struct UserDefaultsOnboardingDraftStore: OnboardingDraftStoring {
         defaults.set(data, forKey: key)
     }
 
+    /// Removes the stored draft.
     func clear() {
         defaults.removeObject(forKey: key)
     }

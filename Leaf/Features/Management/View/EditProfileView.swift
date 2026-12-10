@@ -17,6 +17,7 @@ import SwiftUI
 /// sees the new name and avatar. The post-it color follows the avatar.
 struct EditProfileView: View {
 
+    /// The members view model that saves the profile.
     let members: MembersViewModel
 
     @Environment(\.dismiss) private var dismiss
@@ -37,6 +38,7 @@ struct EditProfileView: View {
         _face = State(initialValue: members.currentResident.face)
     }
 
+    /// The profile form with a cancel button and an error alert.
     var body: some View {
         NavigationStack {
             ProfileFormView(

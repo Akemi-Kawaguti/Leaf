@@ -64,8 +64,12 @@ protocol TaskRepositoryProtocol {
     ///   propagated to the caller.
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
     
+    /// Lists every task of the household in a given zone.
+    ///
+    /// The default implementation ignores `context` and reads the household of the signed-in account.
     func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int)
     
+    /// Lists the pending and the completed tasks of a day in one call.
     func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int)
     
     /// Lists household tasks that are pending for a calendar day.
@@ -150,12 +154,15 @@ protocol TaskRepositoryProtocol {
     /// - Throws: A CloudKit error if subscriptions cannot be retrieved or saved.
     func registerHouseholdSubscriptions() async throws
     
+    /// The database and zone of the signed-in account's household.
     func householdContext() async throws -> HouseholdContext
     
+    /// Builds the weekly report of tasks and completions for the ISO week that contains `selectedDay`.
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport
 }
 
 extension TaskRepositoryProtocol {
+    /// Default implementations of ``TaskRepositoryProtocol``.
     func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int) {
         try await listTasks()
     }

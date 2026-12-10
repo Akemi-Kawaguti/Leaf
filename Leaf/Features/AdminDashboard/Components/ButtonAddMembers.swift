@@ -13,6 +13,7 @@ struct ButtonAddMembers: View {
     /// Called when the user taps the button.
     let action: () -> Void
 
+    /// The button to add members.
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {

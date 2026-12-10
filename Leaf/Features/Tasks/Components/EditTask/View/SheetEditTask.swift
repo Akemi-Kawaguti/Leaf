@@ -21,6 +21,7 @@ struct SheetEditTask: View {
     /// Deletes the task and returns whether it succeeded.
     let onDelete: () async throws -> Bool
 
+    /// The edit sheet, which reuses ``SheetAddTask``.
     var body: some View {
         SheetAddTask(
             repository: repository,

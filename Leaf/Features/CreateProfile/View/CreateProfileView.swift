@@ -13,6 +13,7 @@ import SwiftUI
 /// screen appears, it restores a profile typed earlier.
 struct CreateProfileView: View {
     
+    /// The title of the button that continues to the next step.
     let continueTitle: String
 
     /// Called with the trimmed name and the chosen avatar when the user continues.
@@ -54,6 +55,7 @@ struct CreateProfileView: View {
         ResidentNameValidator.issue(in: name)
     }
 
+    /// The profile form.
     var body: some View {
 
         VStack(alignment: .leading, spacing: 0) {

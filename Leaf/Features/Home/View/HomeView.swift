@@ -11,6 +11,7 @@ import SwiftUI
 ///
 /// The content is provided by ``HouseholdTasksScreen`` in the ``HouseholdTasksMode/home`` mode.
 struct HomeView: View {
+    /// The task list of the Home tab.
     var body: some View {
         HouseholdTasksScreen(mode: .home)
     }

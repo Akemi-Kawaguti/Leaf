@@ -52,6 +52,7 @@ struct OnBoardingView: View {
         )
     }
 
+    /// The animation and the text.
     var body: some View {
         KeyframeAnimator(initialValue: CGFloat.zero, trigger: viewModel.trigger) { mainRotation in
             KeyframeAnimator(initialValue: OnBoardingKeyframe(), trigger: viewModel.trigger) { frame in

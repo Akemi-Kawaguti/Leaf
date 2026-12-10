@@ -244,6 +244,9 @@ final class MembersViewModel {
 
     // MARK: - Household
 
+    /// Deletes the household for everyone. Only the administrator can do it.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/notHouseholdAdmin`` for anyone else, or the repository error.
     func deleteHousehold() async throws {
         guard canManageMembers else {
             throw HouseholdRepositoryError.notHouseholdAdmin

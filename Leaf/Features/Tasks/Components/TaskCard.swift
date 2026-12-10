@@ -27,6 +27,7 @@ struct TaskCard: View {
 
     private let cornerRadius: CGFloat = 18
 
+    /// The card with the icon, the title and the author.
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
 

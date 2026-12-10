@@ -7,10 +7,13 @@
 
 import SwiftUI
 
+/// The welcome screen that leads to onboarding.
 struct WelcomeView: View {
     
+    /// Called when the user taps the button to start onboarding.
     let onOnboarding2: () -> Void
     
+    /// The welcome text and the start button.
     var body: some View {
         ZStack {
             Color.appBg

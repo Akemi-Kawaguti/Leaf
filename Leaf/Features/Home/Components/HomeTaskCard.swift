@@ -12,6 +12,7 @@ struct HomeTaskCard: View {
     /// The task to display.
     let task: TaskCardData
 
+    /// The task title, the date and the author.
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 16) {

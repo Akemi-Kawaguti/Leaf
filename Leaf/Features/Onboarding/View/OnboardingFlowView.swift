@@ -3,22 +3,36 @@ import Combine
 import SwiftUI
 
 private enum OnboardingRoute: Hashable {
+    /// The introduction of the tasks, the first step.
     case tasksIntro
+    /// The introduction of the results.
     case resultsIntro
+    /// The profile screen of the person who creates the household.
     case ownerProfile
+    /// The profile screen of a person who joined by invitation.
     case participantProfile
+    /// The screen to add members.
     case addMembers
 }
 
 private enum OnboardingEntry {
+    /// Checking whether the account already has a household.
     case loading
+    /// The user starts the household: the welcome screen comes first.
     case host
+    /// The user was invited. Shows who invited them (name and avatar) and asks for a profile.
     case guest(name: String, face: Face)
+    /// The invitation was accepted, but the household or the inviter's profile is not ready yet.
     case waiting
+    /// Checking failed. Carries the message to show.
     case failed(String)
 }
 
+/// The onboarding flow: introduction, profile and members.
+///
+/// Checks the account first, because someone who joined by invitation skips the household creation.
 struct OnboardingFlowView: View {
+    /// Called when onboarding finishes, with the tab to open and the household.
     let onFinish: (MainTab, HouseholdSetupResult) -> Void
     
     @State private var entry: OnboardingEntry = .loading
@@ -35,6 +49,7 @@ struct OnboardingFlowView: View {
     private let draftStore = UserDefaultsOnboardingDraftStore()
     private let coordinator = HouseholdSetupCoordinator.shared
     
+    /// The screen that matches where the user is in onboarding.
     var body: some View {
         NavigationStack(path: $path) {
             ZStack {

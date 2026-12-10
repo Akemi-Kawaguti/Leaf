@@ -15,6 +15,7 @@ struct AppToolbar: ToolbarContent {
     /// Called when the user taps the add button.
     var onAdicionar: () -> Void
 
+    /// The button that adds a task.
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Button(action: onAdicionar) {

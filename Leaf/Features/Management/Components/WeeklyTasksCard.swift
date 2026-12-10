@@ -21,6 +21,7 @@ struct WeeklyTasksCard: View {
     /// does not change size when the first task is created.
     private let chartHeight: CGFloat = 220
 
+    /// The title, the legend and the chart.
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Tarefas concluídas essa semana")

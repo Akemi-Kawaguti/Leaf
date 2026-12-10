@@ -28,6 +28,7 @@ struct FaceOptions: View {
         }
     }
 
+    /// The pages of avatars and the page indicators.
     var body: some View {
         VStack(spacing: 10) {
             ScrollView(.horizontal) {

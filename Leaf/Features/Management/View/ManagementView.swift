@@ -11,13 +11,16 @@ import CloudKit
 /// "Gestão" tab. Loads the household session, then shows members and reports.
 struct ManagementView: View {
     
+    /// The household of the signed-in account, if setup is complete.
     @Environment(\.leafHousehold) private var leafHousehold
     
+    /// Whether the management tab is the visible one. The data loads only then.
     let isSelected: Bool
 
     /// Where loading the household session stands.
     @State private var state: ManagementSessionState = .loading
 
+    /// The content that matches the state of the session.
     var body: some View {
         NavigationStack {
             content
@@ -102,7 +105,9 @@ struct ManagementView: View {
 /// The management screen once the household session exists.
 private struct ManagementContentView: View {
 
+    /// The loaded household session.
     let session: ManagementSession
+    /// Whether the management tab is the visible one. The data reloads only then.
     let isSelected: Bool
 
     /// The household members and the removal mode.
@@ -142,6 +147,7 @@ private struct ManagementContentView: View {
         )
     }
 
+    /// The members, the reports and the sheets and alerts of the screen.
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {

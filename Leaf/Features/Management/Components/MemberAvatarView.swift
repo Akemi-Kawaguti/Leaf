@@ -28,6 +28,7 @@ struct MemberAvatarView: View {
     /// Pass `nil` for an avatar that is only content. Used to edit "Você".
     var onSelect: (() -> Void)? = nil
 
+    /// The avatar and the name, as a button when it can be tapped.
     var body: some View {
         if showsRemovalMarker {
             // A disabled Button is dimmed by the system, so the avatar is a Button

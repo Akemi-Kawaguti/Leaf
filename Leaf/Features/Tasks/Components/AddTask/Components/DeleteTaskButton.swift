@@ -15,6 +15,7 @@ struct DestructiveButton: View {
     /// Called when the user taps the button.
     let action: () -> Void
 
+    /// The delete button and its confirmation.
     var body: some View {
         SwiftUI.Button(role: .destructive, action: action) {
             Text(text)

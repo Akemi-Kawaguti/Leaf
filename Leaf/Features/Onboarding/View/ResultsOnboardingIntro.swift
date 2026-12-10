@@ -7,10 +7,13 @@
 
 import SwiftUI
 
+/// The introduction of the results, the second onboarding step.
 struct ResultsOnboardingIntro: View {
     
+    /// Called when the user continues.
     let onResults: () -> Void
     
+    /// The text and the continue button.
     var body: some View {
         ZStack {
             Color.appBg
