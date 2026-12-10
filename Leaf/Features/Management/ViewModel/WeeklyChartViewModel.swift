@@ -61,6 +61,14 @@ final class WeeklyChartViewModel {
         bars.contains { $0.total > 0 }
     }
 
+    /// Whether the week is loaded and has no tasks on any day.
+    ///
+    /// It is `false` before the first load (no bars yet), so the screen does not flash
+    /// the empty message while the report is still loading.
+    var isEmptyWeek: Bool {
+        !bars.isEmpty && !hasTasks
+    }
+
     // MARK: - Updating
 
     /// Replaces the bars with a new week.
