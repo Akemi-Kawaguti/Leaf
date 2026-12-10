@@ -99,6 +99,7 @@ private struct ManagementContentView: View {
     /// The invitation of new members.
     @State private var invitation: AddMembersViewModel
     @State private var showsRemovalError = false
+    @State private var showsEditProfile = false
     @State private var refreshID = UUID()
 
     /// Creates the screen for a loaded session.
@@ -129,8 +130,17 @@ private struct ManagementContentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                MembersSectionView(viewModel: members) {
-                    Task { await invitation.prepareInvitation() }
+                MembersSectionView(
+                    viewModel: members,
+                    onAddMembers: {
+                        Task { await invitation.prepareInvitation() }
+                    },
+                    onEditProfile: {
+                        showsEditProfile = true
+                    }
+                )
+                .sheet(isPresented: $showsEditProfile) {
+                    EditProfileView(members: members)
                 }
 
                 reportsSection
@@ -223,7 +233,7 @@ private struct ManagementContentView: View {
             if report.report != nil {
                 WeeklyTasksCard(
                     chart: chart,
-                    color: Color(session.currentResident.color)
+                    color: Color(members.currentResident.color)
                 )
 
                 MemberProgressCard(

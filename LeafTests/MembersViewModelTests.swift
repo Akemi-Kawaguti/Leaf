@@ -84,3 +84,106 @@ private final class FakeResidentRepository: ResidentRepositoryProtocol, @uncheck
         return ResidentPage(residents: residentsToReturn, nextCursor: nil)
     }
 }
+
+// MARK: - Edit profile
+
+@MainActor
+private final class StubHouseholdRepository: HouseholdRepositoryProtocol {
+    func fetchHousehold(in context: HouseholdContext) async throws -> HouseholdInfo? { nil }
+
+    func getOrCreateHousehold(
+        name: String,
+        timeZone: TimeZone,
+        adminResidentID: CKRecord.ID,
+        in context: HouseholdContext
+    ) async throws -> HouseholdInfo {
+        throw URLError(.unsupportedURL)
+    }
+
+    func removeResident(
+        _ resident: ResidentProfile,
+        from household: HouseholdInfo,
+        in context: HouseholdContext
+    ) async throws {}
+
+    func deleteHousehold(_ household: HouseholdInfo, in context: HouseholdContext) async throws {}
+}
+
+@MainActor
+@Suite("Edit profile")
+struct EditProfileTests {
+
+    private let zoneID = CKRecordZone.ID(zoneName: "Household", ownerName: CKCurrentUserDefaultName)
+
+    private func makeSession(current: ResidentProfile) -> ManagementSession {
+        let context = HouseholdContext(
+            database: CKContainer.default().privateCloudDatabase,
+            zoneID: zoneID
+        )
+        let household = HouseholdInfo(
+            id: CKRecord.ID(recordName: "household", zoneID: zoneID),
+            name: "Casa",
+            createdAt: Date(),
+            adminResidentID: current.id,
+            timeZoneIdentifier: "America/Sao_Paulo"
+        )
+        return ManagementSession(
+            context: context,
+            household: household,
+            currentResident: current,
+            currentAccountID: CKRecord.ID(recordName: "account"),
+            timeZone: TimeZone(identifier: "America/Sao_Paulo") ?? .current
+        )
+    }
+
+    private func makeCurrent() -> ResidentProfile {
+        ResidentProfile(
+            id: CKRecord.ID(recordName: "resident-test", zoneID: zoneID),
+            name: "Ana",
+            color: Face.avatar1.postItColor,
+            avatar: Face.avatar1.assetName,
+            accountRecordName: "account",
+            householdID: CKRecord.ID(recordName: "household", zoneID: zoneID)
+        )
+    }
+
+    @Test("updating the profile changes name, avatar and the matching color")
+    func updateProfileChangesNameAvatarAndColor() async throws {
+        let current = makeCurrent()
+        let residents = FakeResidentRepository()
+        residents.currentResident = current
+        residents.residentsToReturn = [current]
+
+        let viewModel = MembersViewModel(
+            session: makeSession(current: current),
+            residents: residents,
+            households: StubHouseholdRepository()
+        )
+        await viewModel.load()
+
+        try await viewModel.updateProfile(name: "  Ana Paula  ", face: .avatar4)
+
+        #expect(viewModel.currentResident.name == "Ana Paula")
+        #expect(viewModel.currentResident.avatar == "Avatar4")
+        #expect(viewModel.currentResident.color == "postItBlue")
+        #expect(viewModel.members.map(\.name) == ["Ana Paula"])
+    }
+
+    @Test("a blank name is rejected and nothing changes")
+    func blankNameIsRejected() async {
+        let current = makeCurrent()
+        let residents = FakeResidentRepository()
+        residents.currentResident = current
+
+        let viewModel = MembersViewModel(
+            session: makeSession(current: current),
+            residents: residents,
+            households: StubHouseholdRepository()
+        )
+
+        await #expect(throws: HouseholdRepositoryError.self) {
+            try await viewModel.updateProfile(name: "   ", face: .avatar2)
+        }
+        #expect(viewModel.currentResident.name == "Ana")
+    }
+}

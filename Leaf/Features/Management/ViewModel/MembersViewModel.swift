@@ -38,8 +38,11 @@ final class MembersViewModel {
     
     private(set) var isDeletingHousehold = false
 
-    /// The current user's resident profile.
-    let currentResident: ResidentProfile
+    /// The current user's resident profile. Updated after the profile is edited.
+    private(set) var currentResident: ResidentProfile
+
+    /// Whether a profile change is being saved.
+    private(set) var isSavingProfile = false
 
     /// Whether the current user is the administrator of a household they own.
     /// Same rule as `AddMembersViewModel.canInvite`.
@@ -202,6 +205,45 @@ final class MembersViewModel {
         }
     }
     
+    // MARK: - Profile
+
+    /// Saves a new name and avatar for the current user.
+    ///
+    /// The post-it color follows the avatar (see ``Face/postItColor``). The
+    /// profile is stored in the household zone, so every member sees the change
+    /// the next time they load the residents.
+    ///
+    /// - Parameters:
+    ///   - name: The new name. Surrounding whitespace is removed.
+    ///   - face: The chosen avatar.
+    /// - Throws: `.missingRequiredName` for a blank name, or the repository error.
+    func updateProfile(name: String, face: Face) async throws {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty else {
+            throw HouseholdRepositoryError.missingRequiredName
+        }
+
+        guard !isSavingProfile else { throw CancellationError() }
+
+        isSavingProfile = true
+        defer { isSavingProfile = false }
+
+        let draft = ResidentDraft(
+            name: trimmedName,
+            color: face.postItColor,
+            avatar: face.assetName
+        )
+        let updated = try await residents.updateCurrentResident(draft: draft, in: context)
+
+        currentResident = updated
+
+        var updatedMembers = members.filter { $0.id != updated.id }
+        updatedMembers.append(updated)
+        members = sorted(updatedMembers)
+    }
+
+    // MARK: - Household
+
     func deleteHousehold() async throws {
         guard canManageMembers else {
             throw HouseholdRepositoryError.notHouseholdAdmin
