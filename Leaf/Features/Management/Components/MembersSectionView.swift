@@ -13,6 +13,8 @@ struct MembersSectionView: View {
     let viewModel: MembersViewModel
     /// Called when the administrator chooses to add members.
     let onAddMembers: () -> Void
+    /// Called when the user chooses to edit their profile, from the menu or from "Você".
+    let onEditProfile: () -> Void
     
     @State private var showsDeleteConfirmation = false
     @State private var deleteError: String?
@@ -40,7 +42,8 @@ struct MembersSectionView: View {
                             showsRemovalMarker: viewModel.isRemovalModeActive
                                 && viewModel.canRemove(member),
                             isRemoving: viewModel.removingMemberID == member.id,
-                            onRemove: { viewModel.requestRemoval(of: member) }
+                            onRemove: { viewModel.requestRemoval(of: member) },
+                            onSelect: viewModel.isCurrent(member) ? onEditProfile : nil
                         )
                     }
                 }
@@ -99,30 +102,33 @@ struct MembersSectionView: View {
 
             Spacer()
 
-            if viewModel.canManageMembers {
-                menu
-            }
+            menu
         }
     }
     
-    /// The administrator's menu, with options to add and remove members.
+    /// The "…" menu. Everyone can edit their profile; the administrator also
+    /// adds and removes members and deletes the household.
     private var menu: some View {
         Menu {
-            Button("Adicionar membros", systemImage: "plus", action: onAddMembers)
+            Button("Editar perfil", systemImage: "pencil", action: onEditProfile)
 
-            Button("Remover membros", systemImage: "trash", role: .destructive) {
-                viewModel.startRemovalMode()
-            }
-            
-            Divider()
+            if viewModel.canManageMembers {
+                Button("Adicionar membros", systemImage: "plus", action: onAddMembers)
 
-            Button("Excluir casa", systemImage: "house.slash", role: .destructive) {
-                showsDeleteConfirmation = true
+                Button("Remover membros", systemImage: "trash", role: .destructive) {
+                    viewModel.startRemovalMode()
+                }
+
+                Divider()
+
+                Button("Excluir casa", systemImage: "house.slash", role: .destructive) {
+                    showsDeleteConfirmation = true
+                }
             }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.title2)
-                .accessibilityLabel("Opções de membros")
+                .accessibilityLabel("Opções")
         }
         .frame(width: 44, height: 44)
         .buttonStyle(.plain)
