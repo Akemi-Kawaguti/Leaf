@@ -128,6 +128,7 @@ private struct ManagementContentView: View {
             }
             .padding()
         }
+        .scrollIndicators(.hidden)
         .refreshable {
             await reloadAll()
         }
