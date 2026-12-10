@@ -119,12 +119,16 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await container.accept(metadata)
     }
     
-    func createTask(_ draft: ChoreDraft) async throws {
+    @discardableResult
+    func createTask(_ draft: ChoreDraft) async throws -> CKRecord {
         let household = try await resolveHousehold()
-        let taskID = CKRecord.ID(recordName: UUID().uuidString, zoneID: household.zoneID)
+        let taskID = CKRecord.ID(
+            recordName: UUID().uuidString,
+            zoneID: household.zoneID
+        )
 
         let record = makeTaskRecord(from: draft, id: taskID)
-        _ = try await household.database.save(record)
+        return try await household.database.save(record)
     }
 
     /// Builds an unsaved, pending task record from a draft.

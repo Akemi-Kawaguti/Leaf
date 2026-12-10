@@ -35,9 +35,21 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
     var pendingResult: (tasks: [CKRecord], failureCount: Int) = ([], 0)
     var completedResult: (tasks: [CKRecord], failureCount: Int) = ([], 0)
 
-    func createTask(_ draft: ChoreDraft) async throws {
-        if let mutationError { throw mutationError }
+    @discardableResult
+    func createTask(_ draft: ChoreDraft) async throws -> CKRecord {
+        if let mutationError {
+            throw mutationError
+        }
+
         createdDrafts.append(draft)
+
+        return makeTaskRecord(
+            UUID().uuidString,
+            title: draft.title,
+            iconKey: draft.iconKey,
+            repeatDays: draft.repeatDays.map(\.rawValue).sorted(),
+            scheduledDate: draft.scheduledDate
+        )
     }
 
     func createHousehold() async throws {}
