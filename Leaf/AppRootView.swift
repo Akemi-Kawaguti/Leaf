@@ -94,6 +94,13 @@ struct AppRootView: View {
             household = nil
             flowID = UUID()
         }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .householdWasDeleted)
+        ) { _ in
+            selectedTab = .home
+            household = nil
+            flowID = UUID()
+        }
     }
     
     @MainActor
