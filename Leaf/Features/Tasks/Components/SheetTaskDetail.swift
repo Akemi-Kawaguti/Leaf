@@ -14,6 +14,7 @@ import SwiftUI
 struct SheetTaskDetail: View {
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) var colorScheme
     
     /// The task to show.
     let task: TaskCardData
@@ -41,38 +42,39 @@ struct SheetTaskDetail: View {
                 
                 
                 VStack(alignment: .leading, spacing: 12) {
-                    
-                    Text("Tarefa")
-                        .font(.system(size: 16, weight: .medium))
-                    
+                    Text(task.title)
+                        .font(.custom("Grandstander", size: 16))
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                        .lineLimit(2)
+
                     Text(task.date)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            .white.opacity(0.65),
-                            in: Capsule()
-                        )
-                    
+                        .padding(.vertical, 4)
+                        .background(colorScheme == .light ? Color.white.opacity(0.55) : Color.black.opacity(0.55))
+                        .clipShape(Capsule())
+
                     Spacer(minLength: 0)
-                    
+
                     HStack(alignment: .bottom) {
-                        
+
                         TaskIconView(key: task.icon)
-                            .frame(width: 90, height: 85)
+                            .frame(width: 90, height: 80)
                             .opacity(0.65)
-                        
+
                         Spacer()
-                        
-                        VStack(spacing: 3) {
-                            
+
+                        VStack(spacing: 2) {
                             Image(Face.postItAssetName(forAvatar: task.memberAvatar))
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 38, height: 38)
-                            
+                                .frame(width: 36, height: 36)
+
                             Text(task.memberName)
-                                .font(.system(size: 10, weight: .medium))
+                                .font(.custom("Grandstander", size: 10))
+                                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                                .lineLimit(1)
                         }
                     }
                 }
