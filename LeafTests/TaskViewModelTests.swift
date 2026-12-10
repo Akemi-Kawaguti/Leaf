@@ -111,4 +111,23 @@ struct TaskViewModelTests {
         #expect(model.visiblePendingTasks.count == 2)
         #expect(model.visibleCompletedTasks.count == 1)
     }
+    
+    @Test("A Home carrega as pendências sem consultar a lista de concluídas")
+    func homeReadsOnlyPendingTasks() async {
+        let repository = FakeTaskRepository()
+        repository.pendingResult = ([makeTaskRecord("a")], 0)
+
+        let model = TaskViewModel(
+            repository: repository,
+            currentAccountID: accountID,
+            timeZone: timeZone,
+            pendingOnly: true
+        )
+
+        await model.reload()
+
+        #expect(model.pendingTasks.count == 1)
+        #expect(repository.completedListReads == 0)
+        #expect(model.loadError == nil)
+    }
 }

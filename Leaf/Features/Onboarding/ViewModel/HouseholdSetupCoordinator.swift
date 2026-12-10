@@ -166,8 +166,13 @@ actor HouseholdSetupCoordinator {
         in context: HouseholdContext,
         draft: OnboardingDraft?
     ) async throws -> HouseholdSetupStatus {
-        let existingResident = try await residents.fetchCurrentResident(in: context)
-        let existingHousehold = try await households.fetchHousehold(in: context)
+        async let residentRead = residents.fetchCurrentResident(in: context)
+        async let houseRead = households.fetchHousehold(in: context)
+
+        let (existingResident, existingHousehold) = try await (
+            residentRead,
+            houseRead
+        )
 
         let householdName = Self.cleaned(draft?.householdName)
 

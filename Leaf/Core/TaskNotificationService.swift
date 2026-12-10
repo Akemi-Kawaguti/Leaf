@@ -85,10 +85,15 @@ final class TaskNotificationService {
     private func performRefresh() async {
         do {
             let context = try await repository.householdContext()
-            let accountID = try await container.userRecordID()
-            guard let household = try await households.fetchHousehold(in: context) else { return }
+            async let accountRead = container.userRecordID()
+
+            guard let household = try await households.fetchHousehold(in: context) else {
+                return
+            }
+
             let timeZone = try household.timeZone
             let canNotify = await NotificationPermission.isAuthorized()
+            let accountID = try await accountRead
 
             // The change token always advances, so events that happened while
             // notifications were off are not announced later.
@@ -128,7 +133,9 @@ final class TaskNotificationService {
                 )
                 for result in changes.modificationResultsByID.values {
                     if case .success(let modification) = result {
-                        changed.append(modification.record)
+                        if !isFirstRead && canNotify {
+                            changed.append(modification.record)
+                        }
                     }
                 }
                 token = changes.changeToken
@@ -162,35 +169,83 @@ final class TaskNotificationService {
             changed.filter { $0.recordType == "Task" }.map { ($0.recordID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        var names: [String: String] = [:]
+        var missing = Set<CKRecord.ID>()
 
         for event in events {
-            guard let author = HouseholdTaskIdentity.authorAccountName(of: event, currentAccountID: accountID) else {
+            if let account = HouseholdTaskIdentity.authorAccountName(
+                of: event,
+                currentAccountID: accountID
+            ) {
+                missing.insert(
+                    CKRecord.ID(
+                        recordName: "resident-\(account)",
+                        zoneID: context.zoneID
+                    )
+                )
+            }
+
+            if let reference = event["chore"] as? CKRecord.Reference,
+               tasksByID[reference.recordID] == nil {
+                missing.insert(reference.recordID)
+            }
+        }
+
+        var lookup = tasksByID
+
+        if !missing.isEmpty {
+            let results = try? await context.database.records(
+                for: Array(missing),
+                desiredKeys: ["title", "name"]
+            )
+
+            for (id, result) in results ?? [:] {
+                if case .success(let record) = result {
+                    lookup[id] = record
+                }
+            }
+        }
+
+        for event in events {
+            guard let author = HouseholdTaskIdentity.authorAccountName(
+                of: event,
+                currentAccountID: accountID
+            ) else {
                 continue
             }
-            if names[author] == nil {
-                names[author] = await residentName(accountRecordName: author, in: context)
-            }
-            let name = names[author] ?? "Alguém"
+
+            let authorID = CKRecord.ID(
+                recordName: "resident-\(author)",
+                zoneID: context.zoneID
+            )
+
+            let storedName = (lookup[authorID]?["name"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = storedName.flatMap { $0.isEmpty ? nil : $0 } ?? "Alguém"
 
             switch event.recordType {
             case "Task":
-                let title = (event["title"] as? String) ?? "uma tarefa"
+                let title = event["title"] as? String ?? "uma tarefa"
+
                 await post(
                     id: "household-event-\(event.recordID.recordName)",
                     title: "Nova tarefa na casa",
                     body: "\(name) criou a tarefa “\(title)”."
                 )
+
             case "Completion":
                 guard let reference = event["chore"] as? CKRecord.Reference,
-                      let task = await task(for: reference.recordID, cached: tasksByID, in: context)
-                else { continue }
-                let title = (task["title"] as? String) ?? "uma tarefa"
+                      let task = lookup[reference.recordID] else {
+                    continue
+                }
+
+                let title = task["title"] as? String ?? "uma tarefa"
+
                 await post(
                     id: "household-event-\(event.recordID.recordName)",
                     title: "Tarefa concluída",
                     body: "\(name) concluiu a tarefa “\(title)”."
                 )
+
             default:
                 continue
             }
@@ -217,26 +272,6 @@ final class TaskNotificationService {
         return author != accountID.recordName
     }
 
-    /// The display name of a resident, or "Alguém" when the profile can't be read.
-    private func residentName(accountRecordName: String, in context: HouseholdContext) async -> String {
-        let id = CKRecord.ID(recordName: "resident-\(accountRecordName)", zoneID: context.zoneID)
-        guard let record = try? await context.database.record(for: id),
-              let name = (record["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !name.isEmpty
-        else { return "Alguém" }
-        return name
-    }
-
-    /// The task of a completion, from the changes already read or from CloudKit.
-    private func task(
-        for id: CKRecord.ID,
-        cached: [CKRecord.ID: CKRecord],
-        in context: HouseholdContext
-    ) async -> CKRecord? {
-        if let task = cached[id] { return task }
-        return try? await context.database.record(for: id)
-    }
-
 
     /// Replaces the reminders of the current user's tasks.
     private func scheduleReminders(
@@ -244,18 +279,29 @@ final class TaskNotificationService {
         accountID: CKRecord.ID,
         timeZone: TimeZone
     ) async throws {
-        let tasks = try await repository.listTasks().tasks.filter {
-            HouseholdTaskIdentity.authorAccountName(of: $0, currentAccountID: accountID) == accountID.recordName
-        }
+        let now = Date()
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let completed = try await completionRecordNames(
-            since: calendar.startOfDay(for: .now),
+
+        let startOfDay = calendar.startOfDay(for: now)
+
+        async let taskRead = repository.listTasks(in: context)
+        async let completionRead = completionRecordNames(
+            since: startOfDay,
             in: context
         )
 
-        let now = Date()
+        let (loaded, completed) = try await (taskRead, completionRead)
+
+        guard loaded.failureCount == 0 else { return }
+
+        let tasks = loaded.tasks.filter {
+            HouseholdTaskIdentity.authorAccountName(
+                of: $0,
+                currentAccountID: accountID
+            ) == accountID.recordName
+        }
         let reminders = planner.reminders(
             for: tasks,
             completedRecordNames: completed,
@@ -298,7 +344,7 @@ final class TaskNotificationService {
         var page = try await context.database.records(
             matching: query,
             inZoneWith: context.zoneID,
-            desiredKeys: ["occurrenceDate"],
+            desiredKeys: [],
             resultsLimit: CKQueryOperation.maximumResults
         )
         names.formUnion(page.matchResults.map { $0.0.recordName })
@@ -306,7 +352,7 @@ final class TaskNotificationService {
         while let cursor = page.queryCursor {
             page = try await context.database.records(
                 continuingMatchFrom: cursor,
-                desiredKeys: ["occurrenceDate"],
+                desiredKeys: [],
                 resultsLimit: CKQueryOperation.maximumResults
             )
             names.formUnion(page.matchResults.map { $0.0.recordName })

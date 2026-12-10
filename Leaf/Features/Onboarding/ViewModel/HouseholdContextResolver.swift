@@ -39,12 +39,15 @@ struct CloudKitHouseholdContextResolver: HouseholdContextResolving {
     func currentContext() async throws -> HouseholdContext? {
         try await CloudKitSupport.performCloudKitOperation {
             let sharedDatabase = container.sharedCloudDatabase
+            let privateDatabase = container.privateCloudDatabase
+
+            async let ownedZoneID = Self.householdZoneID(in: privateDatabase)
+
             if let zoneID = try await Self.householdZoneID(in: sharedDatabase) {
                 return HouseholdContext(database: sharedDatabase, zoneID: zoneID)
             }
 
-            let privateDatabase = container.privateCloudDatabase
-            if let zoneID = try await Self.householdZoneID(in: privateDatabase) {
+            if let zoneID = try await ownedZoneID {
                 return HouseholdContext(database: privateDatabase, zoneID: zoneID)
             }
 

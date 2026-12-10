@@ -64,6 +64,8 @@ protocol TaskRepositoryProtocol {
     ///   propagated to the caller.
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
     
+    func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int)
+    
     func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int)
     
     /// Lists household tasks that are pending for a calendar day.
@@ -151,4 +153,10 @@ protocol TaskRepositoryProtocol {
     func householdContext() async throws -> HouseholdContext
     
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport
+}
+
+extension TaskRepositoryProtocol {
+    func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        try await listTasks()
+    }
 }

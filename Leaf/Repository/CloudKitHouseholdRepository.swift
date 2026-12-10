@@ -114,7 +114,13 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
                 let savedRecord = try await context.database.save(newRecord)
                 return try Self.makeHouseholdInfo(from: savedRecord)
             } catch let ckError as CKError where ckError.code == .serverRecordChanged {
-                let winnerRecord = try await context.database.record(for: householdRecordID)
+                let winnerRecord: CKRecord
+
+                if let server = ckError.serverRecord, server.recordID == householdRecordID {
+                    winnerRecord = server
+                } else {
+                    winnerRecord = try await context.database.record(for: householdRecordID)
+                }
                 return try Self.makeHouseholdInfo(from: winnerRecord)
             }
         }
@@ -180,14 +186,16 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
             throw HouseholdRepositoryError.notHouseholdAdmin
         }
         
+        async let residentIDRead = residentRepository.currentResidentRecordID(
+            in: context
+        )
+        
         guard let savedHousehold = try await fetchHousehold(in: context),
               savedHousehold.id == household.id else {
             throw HouseholdRepositoryError.recordNotFound(household.id)
         }
         
-        let currentResidentID = try await residentRepository.currentResidentRecordID(
-            in: context
-        )
+        let currentResidentID = try await residentIDRead
         
         guard currentResidentID == savedHousehold.adminResidentID else {
             throw HouseholdRepositoryError.notHouseholdAdmin

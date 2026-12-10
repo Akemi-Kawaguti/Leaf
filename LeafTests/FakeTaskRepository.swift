@@ -25,6 +25,7 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
     var editedTasks: [(id: CKRecord.ID, draft: ChoreDraft)] = []
     var completedIDs: [CKRecord.ID] = []
     var deletedIDs: [CKRecord.ID] = []
+    private(set) var completedListReads = 0
 
     /// Se definido, `createTask`, `editTask`, `completeTask` e `deleteTask` lançam este erro.
     var mutationError: (any Error)?
@@ -74,6 +75,7 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
     }
 
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        completedListReads += 1
         if let listError { throw listError }
         return completedResult
     }

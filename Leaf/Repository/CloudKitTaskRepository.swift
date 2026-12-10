@@ -15,6 +15,12 @@ import CloudKit
 /// the same zone through their shared database after accepting the invitation.
 struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
+    private let readContext: HouseholdContext?
+
+    init(readContext: HouseholdContext? = nil) {
+        self.readContext = readContext
+    }
+    
     func createHousehold() async throws {
         let container = CKContainer.default()
         
@@ -56,11 +62,18 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     func prepareHouseholdShare() async throws -> CKShare {
         let container = CKContainer.default()
         let privateDatabase = container.privateCloudDatabase
-        guard let householdZoneID = try await findHouseholdZoneID(in: privateDatabase) else {
+
+        let zoneID = CKRecordZone.ID(zoneName: "Household",ownerName: CKCurrentUserDefaultName)
+
+        let householdZone: CKRecordZone
+        do {
+            householdZone = try await privateDatabase.recordZone(for: zoneID)
+        } catch let error as CKError
+            where error.code == .zoneNotFound || error.code == .unknownItem {
             throw CloudKitError.cannotFindHousehold
         }
-        
-        let householdZone = try await privateDatabase.recordZone(for: householdZoneID)
+
+        let householdZoneID = householdZone.zoneID
         
         if let sharedReference = householdZone.share {
             let sharedRecord = try await privateDatabase.record(for: sharedReference.recordID)
@@ -84,19 +97,25 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws {
         let container = CKContainer(identifier: metadata.containerIdentifier)
-        
-        if let currentZoneID = try await findHouseholdZoneID(in: container.sharedCloudDatabase) {
-            if currentZoneID == metadata.share.recordID.zoneID {
+
+        async let ownedZone = findHouseholdZoneID(
+            in: container.privateCloudDatabase
+        )
+
+        if let currentZone = try await findHouseholdZoneID(
+            in: container.sharedCloudDatabase
+        ) {
+            if currentZone == metadata.share.recordID.zoneID {
                 return
             }
-            
+
             throw CloudKitError.alreadyParticipatesInHousehold
         }
-        
-        if try await findHouseholdZoneID(in: container.privateCloudDatabase) != nil {
+
+        if try await ownedZone != nil {
             throw CloudKitError.alreadyOwnsHousehold
         }
-        
+
         _ = try await container.accept(metadata)
     }
     
@@ -136,12 +155,16 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int) {
-        let household = try await resolveHousehold()
+        let household = try await readHousehold()
         let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
         
         let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
         
         return (tasks: result.records, failureCount: result.failureCount)
+    }
+    
+    func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int) {
+        try await CloudKitTaskRepository(readContext: context).listTasks()
     }
     
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport {
@@ -152,7 +175,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             throw CloudKitError.invalidDayInterval
         }
 
-        let household = try await resolveHousehold()
+        let household = try await readHousehold()
 
         async let taskFetch = fetchRecords(
             matching: CKQuery(
@@ -332,67 +355,113 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int) {
-        let household = try await resolveHousehold()
+        let household = try await readHousehold()
 
         let tasks = try await fetchRecords(
-            matching: CKQuery(recordType: "Task", predicate: NSPredicate(value: true)),
+            matching: CKQuery(
+                recordType: "Task",
+                predicate: NSPredicate(value: true)
+            ),
             in: household.zoneID,
             database: household.database
         )
 
-        guard !tasks.records.isEmpty else {
-            return ([], [], tasks.failureCount)
+        let singleTasks = tasks.records.filter { task in
+            let days = task["repeatDays"] as? [String] ?? []
+            return days.isEmpty
         }
 
-        let completions = try await fetchRecords(
-            matching: CKQuery(recordType: "Completion",predicate: NSPredicate(value: true)),
-            in: household.zoneID,
-            database: household.database,
-            desiredKeys: ["chore", "occurrenceDate"]
+        async let singleRead = completionIDsForSingleTasks(
+            singleTasks,
+            in: household
         )
 
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-
-        var completedEver = Set<CKRecord.ID>()
-        var completedOnDay = Set<CKRecord.ID>()
-        var unreadableCompletions = completions.failureCount
-
-        for completion in completions.records {
-            guard let chore = completion["chore"] as? CKRecord.Reference,
-                  let occurrenceDate = completion["occurrenceDate"] as? Date else {
-                unreadableCompletions += 1
-                continue
-            }
-
-            completedEver.insert(chore.recordID)
-
-            if calendar.isDate(occurrenceDate, inSameDayAs: day) {
-                completedOnDay.insert(chore.recordID)
-            }
+        let today: (taskIDs: Set<CKRecord.ID>, failureCount: Int)
+        if singleTasks.count == tasks.records.count {
+            today = ([], 0)
+        } else {
+            today = try await completedTaskIDs(
+                for: day,
+                timeZone: timeZone,
+                in: household
+            )
         }
+
+        let single = try await singleRead
+        try Task.checkCancellation()
 
         var pending: [CKRecord] = []
         var completed: [CKRecord] = []
 
         for task in tasks.records {
-            let repeatDays = task["repeatDays"] as? [String] ?? []
-            let isCompleted = repeatDays.isEmpty
-                ? completedEver.contains(task.recordID)
-                : completedOnDay.contains(task.recordID)
+            let days = task["repeatDays"] as? [String] ?? []
 
-            if isCompleted {
+            if days.isEmpty {
+                if single.done.contains(task.recordID) {
+                    completed.append(task)
+                } else if !single.unknown.contains(task.recordID) {
+                    pending.append(task)
+                }
+            } else if today.taskIDs.contains(task.recordID) {
                 completed.append(task)
-            } else if unreadableCompletions == 0 {
+            } else if today.failureCount == 0 {
                 pending.append(task)
             }
         }
 
         return (
-            pending: pending,
-            completed: completed,
-            failureCount: tasks.failureCount + unreadableCompletions
+            pending,
+            completed,
+            tasks.failureCount + today.failureCount + single.failures
         )
+    }
+    
+    private func completionIDsForSingleTasks(_ tasks: [CKRecord], in household: (database: CKDatabase, zoneID: CKRecordZone.ID)) async throws -> (done: Set<CKRecord.ID>, unknown: Set<CKRecord.ID>, failures: Int) {
+        var done = Set<CKRecord.ID>()
+        var unknown = Set<CKRecord.ID>()
+        var failures = 0
+
+        for start in stride(from: 0, to: tasks.count, by: 50) {
+            try Task.checkCancellation()
+
+            let end = min(start + 50, tasks.count)
+            let batch = tasks[start..<end]
+            let references = batch.map {
+                CKRecord.Reference(recordID: $0.recordID, action: .none)
+            }
+
+            let result = try await fetchRecords(
+                matching: CKQuery(
+                    recordType: "Completion",
+                    predicate: NSPredicate(
+                        format: "chore IN %@",
+                        references as NSArray
+                    )
+                ),
+                in: household.zoneID,
+                database: household.database,
+                desiredKeys: ["chore", "occurrenceDate"]
+            )
+
+            var batchFailures = result.failureCount
+
+            for record in result.records {
+                if let chore = record["chore"] as? CKRecord.Reference,
+                   record["occurrenceDate"] is Date {
+                    done.insert(chore.recordID)
+                } else {
+                    batchFailures += 1
+                }
+            }
+
+            if batchFailures > 0 {
+                unknown.formUnion(batch.map(\.recordID))
+            }
+
+            failures += batchFailures
+        }
+
+        return (done, unknown, failures)
     }
     
     func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
@@ -403,7 +472,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             throw CloudKitError.invalidDayInterval
         }
         
-        let household = try await resolveHousehold()
+        let household = try await readHousehold()
         let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
         let result = try await fetchRecords(matching: query, in: household.zoneID, database: household.database)
         
@@ -451,7 +520,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     }
     
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
-        let household = try await resolveHousehold()
+        let household = try await readHousehold()
         let completed = try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
         
         guard !completed.taskIDs.isEmpty else {
@@ -522,6 +591,8 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
             guard let cursor = page.queryCursor else {
                 break
             }
+            
+            try Task.checkCancellation()
             
             page = try await database.records(
                 continuingMatchFrom: cursor,
@@ -642,7 +713,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         do {
             return try await database.save(completion)
         } catch let error as CKError where error.code == .serverRecordChanged {
-            let savedCompletion = try await database.record(for: idForOccurrence)
+            let savedCompletion: CKRecord
+
+            if let server = error.serverRecord, server.recordID == idForOccurrence {
+                savedCompletion = server
+            } else {
+                savedCompletion = try await database.record(for: idForOccurrence)
+            }
             
             guard savedCompletion.recordType == "Completion" else {
                 throw CloudKitError.unexpectedRecordType
@@ -888,27 +965,36 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     ///   - database: The private or shared database to observe.
     ///   - id: The stable subscription identifier used to recognize its notifications.
     /// - Throws: A CloudKit error if fetching or saving subscriptions fails.
-    private func registerSubscription(in database: CKDatabase, id: String) async throws {
-        
-        let exists = try await database.allSubscriptions()
-        
-        if exists.contains(where: { $0.subscriptionID == id }) {
+    private func registerSubscription(in database: CKDatabase,id: String) async throws {
+        do {
+            _ = try await database.subscription(for: id)
             return
+        } catch let error as CKError where error.code == .unknownItem {
+            // Primeira inscrição deste banco.
         }
-        
+
         let subscription = CKDatabaseSubscription(subscriptionID: id)
-        let notificationInfo = CKSubscription.NotificationInfo()
-        notificationInfo.shouldSendContentAvailable = true
-        subscription.notificationInfo = notificationInfo
-        
+        let info = CKSubscription.NotificationInfo()
+        info.shouldSendContentAvailable = true
+        subscription.notificationInfo = info
+
         _ = try await database.save(subscription)
     }
-    
+
     func registerHouseholdSubscriptions() async throws {
         let container = CKContainer.default()
-        
-        try await registerSubscription(in: container.privateCloudDatabase, id: "household-private-changes")
-        try await registerSubscription(in: container.sharedCloudDatabase, id: "household-shared-changes")
+
+        async let owner: Void = registerSubscription(
+            in: container.privateCloudDatabase,
+            id: "household-private-changes"
+        )
+
+        async let participant: Void = registerSubscription(
+            in: container.sharedCloudDatabase,
+            id: "household-shared-changes"
+        )
+
+        _ = try await (owner, participant)
     }
     
     /// Finds the zone named `Household` in the supplied database.
@@ -953,5 +1039,13 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         let household = try await resolveHousehold()
         
         return HouseholdContext(database: household.database, zoneID: household.zoneID)
+    }
+
+    private func readHousehold() async throws -> (database: CKDatabase,zoneID: CKRecordZone.ID) {
+        if let readContext {
+            return (readContext.database, readContext.zoneID)
+        }
+
+        return try await resolveHousehold()
     }
 }

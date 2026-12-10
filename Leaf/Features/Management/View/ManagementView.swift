@@ -11,6 +11,8 @@ import CloudKit
 /// "Gestão" tab. Loads the household session, then shows members and reports.
 struct ManagementView: View {
     
+    @Environment(\.leafHousehold) private var leafHousehold
+    
     let isSelected: Bool
 
     /// Where loading the household session stands.
@@ -77,8 +79,21 @@ struct ManagementView: View {
         state = .loading
 
         do {
-            state = try await ManagementSession.load()
+            if let result = leafHousehold {
+                state = .ready(
+                    ManagementSession(
+                        context: result.context,
+                        household: result.household,
+                        currentResident: result.resident,
+                        currentAccountID: try await CKContainer.default().userRecordID(),
+                        timeZone: try result.household.timeZone
+                    )
+                )
+            } else {
+                state = try await ManagementSession.load()
+            }
         } catch {
+            guard !Task.isCancelled else { return }
             state = .failed(error)
         }
     }
@@ -104,7 +119,7 @@ private struct ManagementContentView: View {
 
     /// Creates the screen for a loaded session.
     init(session: ManagementSession, isSelected: Bool) {
-        let taskRepository = CloudKitTaskRepository()
+        let taskRepository = CloudKitTaskRepository(readContext: session.context)
 
         self.session = session
         self.isSelected = isSelected
