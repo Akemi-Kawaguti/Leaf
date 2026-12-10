@@ -62,7 +62,6 @@ struct CloudKitTaskRepositoryTests {
             title: "Wash the dishes",
             iconKey: "dish",
             scheduledDate: nil,
-            isPriority: false,
             repeatDays: []
         )
 
@@ -83,7 +82,6 @@ struct CloudKitTaskRepositoryTests {
             title: "Water the plants",
             iconKey: "plant",
             scheduledDate: scheduledDate,
-            isPriority: true,
             repeatDays: [.monday, .thursday]
         )
 
@@ -91,7 +89,6 @@ struct CloudKitTaskRepositoryTests {
 
         #expect(record["title"] as? String == draft.title)
         #expect(record["iconKey"] as? String == draft.iconKey)
-        #expect((record["priority"] as? NSNumber)?.boolValue == draft.isPriority)
         #expect(record["scheduledDate"] as? Date == scheduledDate)
 
         let storedDays = record["repeatDays"] as? [String]

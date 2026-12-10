@@ -39,6 +39,7 @@ final class TaskViewModel {
     private let repository: any TaskRepositoryProtocol
     private let currentAccountID: CKRecord.ID
     private let timeZone: TimeZone
+    private let showsAllTasks: Bool
     private var latestLoadID: UUID?
     
     /// Creates a view model for a household.
@@ -52,12 +53,14 @@ final class TaskViewModel {
         repository: any TaskRepositoryProtocol,
         currentAccountID: CKRecord.ID,
         timeZone: TimeZone,
-        selectedDay: Date = .now
+        selectedDay: Date = .now,
+        showsAllTasks: Bool = false
     ) {
         self.repository = repository
         self.currentAccountID = currentAccountID
         self.timeZone = timeZone
         self.selectedDay = selectedDay
+        self.showsAllTasks = showsAllTasks
     }
     
     /// The pending tasks, filtered by ``selectedResident``.
@@ -109,40 +112,60 @@ final class TaskViewModel {
     /// When loads overlap, only the latest one updates the state.
     func reload() async {
         let loadID = UUID()
-        let day = selectedDay
-        
+        let day = showsAllTasks ? Date.now : selectedDay
+
         latestLoadID = loadID
         isLoading = true
         loadError = nil
-        
-        do {
-            let pending = try await repository.listPendingTasks(
-                for: day,
-                timeZone: timeZone
-            )
-            
-            guard latestLoadID == loadID else { return }
-            try Task.checkCancellation()
-            
-            let completed = try await repository.listCompletedTasks(
-                for: day,
-                timeZone: timeZone
-            )
-            
-            guard latestLoadID == loadID else { return }
-            try Task.checkCancellation()
-            
-            pendingTasks = pending.tasks
-            completedTasks = completed.tasks
-            failureCount = pending.failureCount + completed.failureCount
-        } catch {
-            if latestLoadID == loadID && !Task.isCancelled {
-                loadError = error
+
+        defer {
+            if latestLoadID == loadID {
+                isLoading = false
             }
         }
-        
-        if latestLoadID == loadID {
-            isLoading = false
+
+        do {
+            let result: (
+                pending: [CKRecord],
+                completed: [CKRecord],
+                failureCount: Int
+            )
+
+            if showsAllTasks {
+                result = try await repository.listTaskOverview(
+                    on: day,
+                    timeZone: timeZone
+                )
+            } else {
+                let pending = try await repository.listPendingTasks(
+                    for: day,
+                    timeZone: timeZone
+                )
+
+                guard latestLoadID == loadID else { return }
+                try Task.checkCancellation()
+
+                let completed = try await repository.listCompletedTasks(
+                    for: day,
+                    timeZone: timeZone
+                )
+
+                result = (
+                    pending: pending.tasks,
+                    completed: completed.tasks,
+                    failureCount: pending.failureCount + completed.failureCount
+                )
+            }
+
+            guard latestLoadID == loadID else { return }
+            try Task.checkCancellation()
+
+            pendingTasks = result.pending
+            completedTasks = result.completed
+            failureCount = result.failureCount
+        } catch {
+            guard latestLoadID == loadID, !Task.isCancelled else { return }
+            loadError = error
         }
     }
     
@@ -157,7 +180,7 @@ final class TaskViewModel {
             return false
         }
         
-        let occurrenceDate = selectedDay
+        let occurrenceDate = showsAllTasks ? Date.now : selectedDay
         mutationError = nil
         
         do {

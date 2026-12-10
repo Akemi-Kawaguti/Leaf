@@ -19,12 +19,11 @@ SCHEMA = {
         "color": "STRING",
         "avatar": "STRING",
     },
-    "Task": {
+        "Task": {
         "___recordID": "REFERENCE QUERYABLE",
         "title": "STRING",
         "iconKey": "STRING",
         "status": "STRING",
-        "priority": "INT64",
         "repeatDays": "LIST<STRING>",
         "scheduledDate": "TIMESTAMP",
     },
@@ -81,27 +80,12 @@ def prepare(text):
                     if token not in INDEX_OPTIONS
                 ]
 
-                # CloudKit can infer NUMBER when a development build first
-                # writes an NSNumber. Leaf stores priority as a Boolean number.
-                if field == "priority" and actual_type == ["NUMBER"]:
-                    items[position] = re.sub(
-                        r"\bNUMBER\b",
-                        "NUMBER PREFERRED AS INT64",
-                        item,
-                        count=1,
-                        flags=re.IGNORECASE,
+                if actual_type != [expected_type]:
+                    raise ValueError(
+                        f"{record}.{field}: tipo incompatível no container. "
+                        f"Encontrado: {field_match[1]}. "
+                        f"Esperado pelo Leaf: {expected_type}."
                     )
-                elif actual_type != [expected_type]:
-                    compatible_number = (
-                        expected_type == "INT64"
-                        and actual_type == ["NUMBER", "PREFERRED", "AS", "INT64"]
-                    )
-                    if not compatible_number:
-                        raise ValueError(
-                            f"{record}.{field}: tipo incompatível no container. "
-                            f"Encontrado: {field_match[1]}. "
-                            f"Esperado pelo Leaf: {expected_type}."
-                        )
 
                 for index in required_indexes:
                     if index not in definition:

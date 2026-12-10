@@ -8,17 +8,24 @@
 import SwiftUI
 import CloudKit
 
-/// A sheet that creates a task, or edits an existing one.
+private enum ScheduleMode: Hashable {
+    case unscheduled
+    case once
+    case weekly
+}
+
+/// A sheet that creates a task or edits an existing one.
 ///
-/// The user enters a title of 3 to 50 characters, chooses an icon, and can
-/// schedule the task, repeat it on weekdays and mark it as a priority. When
-/// editing, the sheet can also delete the task.
+/// The user enters a title of 3 to 50 characters, chooses an icon,
+/// and can schedule the task or select the days on which it repeats.
+/// When editing, the user can also delete the task.
 struct SheetAddTask: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var editor: TaskEditorViewModel
-    @State private var repeatsTask: Bool
+    @State private var scheduleMode: ScheduleMode
+    @State private var selectedDate: Date
     @State private var confirmDelete = false
     @State private var isDeleting = false
     @State private var deleteError: String?
@@ -57,7 +64,18 @@ struct SheetAddTask: View {
         let model = TaskEditorViewModel(repository: repository, task: task)
 
         _editor = State(initialValue: model)
-        _repeatsTask = State(initialValue: !model.repeatDays.isEmpty)
+        _selectedDate = State(initialValue: model.scheduledDate ?? .now)
+
+        let initialMode: ScheduleMode
+        if !model.repeatDays.isEmpty {
+            initialMode = .weekly
+        } else if model.scheduledDate != nil {
+            initialMode = .once
+        } else {
+            initialMode = .unscheduled
+        }
+
+        _scheduleMode = State(initialValue: initialMode)
 
         self.isEditing = task != nil
         self.onDelete = onDelete
@@ -76,29 +94,7 @@ struct SheetAddTask: View {
         !isTitleInvalid
             && editor.canSave
             && !isDeleting
-            && (!repeatsTask || !editor.repeatDays.isEmpty)
-    }
-
-    private var isScheduled: Bool {
-        editor.scheduledDate != nil
-    }
-
-    private var scheduleBinding: Binding<Bool> {
-        Binding(
-            get: { editor.scheduledDate != nil },
-            set: { enabled in
-                editor.scheduledDate = enabled
-                    ? (editor.scheduledDate ?? .now)
-                    : nil
-            }
-        )
-    }
-
-    private var dateBinding: Binding<Date> {
-        Binding(
-            get: { editor.scheduledDate ?? .now },
-            set: { editor.scheduledDate = $0 }
-        )
+            && (scheduleMode != .weekly || !editor.repeatDays.isEmpty)
     }
 
     var body: some View {
@@ -119,14 +115,6 @@ struct SheetAddTask: View {
 
                 iconSection
                 schedulingSection
-
-                if isEditing {
-                    recurrenceSection
-                    prioritySection
-                } else {
-                    prioritySection
-                    recurrenceSection
-                }
 
                 if let error = editor.saveError {
                     errorRow(error.leafMessage)
@@ -219,60 +207,35 @@ struct SheetAddTask: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-
+    
     // MARK: - Scheduling
 
     private var schedulingSection: some View {
         Section {
-            Toggle(
-                "Agendar Tarefa",
-                isOn: scheduleBinding.animation(expansion)
-            )
+            Picker("Agendamento", selection: $scheduleMode.animation(expansion)) {
+                Text("Sem agendamento").tag(ScheduleMode.unscheduled)
+                Text("Uma vez").tag(ScheduleMode.once)
+                Text("Toda semana").tag(ScheduleMode.weekly)
+            }
+            .pickerStyle(.menu)
             .listRowBackground(panel)
 
-            if isScheduled {
+            switch scheduleMode {
+            case .unscheduled:
+                EmptyView()
+
+            case .once:
                 DatePicker(
                     "Data",
-                    selection: dateBinding,
+                    selection: $selectedDate,
                     displayedComponents: [.date, .hourAndMinute]
                 )
-                .transition(.opacity.combined(with: .move(edge: .top)))
-                .listRowBackground(panel)
                 .datePickerStyle(.compact)
                 .environment(\.locale, Locale(identifier: "pt_BR"))
-            }
-        } header: {
-            sectionTitle("Agendamento")
-        }
-    }
-
-    // MARK: - Priority
-
-    private var prioritySection: some View {
-        Section {
-            Toggle("Tarefa prioritária", isOn: $editor.isPriority)
                 .listRowBackground(panel)
-        } header: {
-            sectionTitle("Prioridade")
-        }
-    }
+                .transition(.opacity.combined(with: .move(edge: .top)))
 
-    // MARK: - Recurrence
-
-    private var recurrenceSection: some View {
-        Section {
-            Toggle(
-                "Repetir Tarefa",
-                isOn: $repeatsTask.animation(expansion)
-            )
-            .listRowBackground(panel)
-            .onChange(of: repeatsTask) { _, enabled in
-                if !enabled {
-                    editor.repeatDays.removeAll()
-                }
-            }
-
-            if repeatsTask {
+            case .weekly:
                 weekdaySelector
                     .listRowInsets(
                         EdgeInsets(top: 4, leading: 8, bottom: 6, trailing: 8)
@@ -280,8 +243,10 @@ struct SheetAddTask: View {
                     .listRowBackground(panel)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-        } header: {
-            sectionTitle("Recorrência")
+        } footer: {
+            if scheduleMode == .weekly && editor.repeatDays.isEmpty {
+                Text("Escolha pelo menos um dia da semana.")
+            }
         }
     }
 
@@ -388,6 +353,19 @@ struct SheetAddTask: View {
 
     private func saveTask() {
         guard canConfirm else { return }
+
+        switch scheduleMode {
+        case .unscheduled:
+            editor.scheduledDate = nil
+            editor.repeatDays.removeAll()
+
+        case .once:
+            editor.scheduledDate = selectedDate
+            editor.repeatDays.removeAll()
+
+        case .weekly:
+            editor.scheduledDate = nil
+        }
 
         Task {
             if await editor.save() {

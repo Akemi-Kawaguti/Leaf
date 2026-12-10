@@ -15,7 +15,7 @@ protocol TaskRepositoryProtocol {
     
     /// Creates a pending task in the current user's household.
     ///
-    /// - Parameter draft: The title, icon, priority, repeat days and schedule for the new task.
+    /// - Parameter draft: The title, icon, repeat days and schedule for the new task.
     /// - Throws: `CloudKitError.cannotFindHousehold` if the user has no household,
     ///   or a CloudKit error if the household lookup or save fails.
     func createTask(_ draft: ChoreDraft) async throws
@@ -63,6 +63,8 @@ protocol TaskRepositoryProtocol {
     ///   Errors that prevent the query or a subsequent page from loading are
     ///   propagated to the caller.
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
+    
+    func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int)
     
     /// Lists household tasks that are pending for a calendar day.
     ///
@@ -147,4 +149,6 @@ protocol TaskRepositoryProtocol {
     func registerHouseholdSubscriptions() async throws
     
     func householdContext() async throws -> HouseholdContext
+    
+    func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport
 }

@@ -46,5 +46,48 @@ enum Face: String, CaseIterable, Identifiable {
     /// The raw value, which identifies the avatar.
     var id: String { rawValue }
     /// The name of the image asset of the avatar.
+    ///
+    /// This is the Leafmoji, used on regular screens (profile, members, filters).
     var assetName: String { rawValue }
+
+    /// The name of the post-it version of the avatar (the `PostItFaces` assets).
+    ///
+    /// Use it for the avatar drawn inside a post-it, such as the task cards. Avatar N
+    /// matches PostItFaces N. The first asset is named `PostItFace 1` (singular);
+    /// if you rename it to `PostItFaces 1` in the asset catalog, drop the special case.
+    var postItAssetName: String {
+        let number = (Face.allCases.firstIndex(of: self) ?? 0) + 1
+        return number == 1 ? "PostItFace 1" : "PostItFaces \(number)"
+    }
+
+    /// The post-it asset name for a stored avatar value (for example `"Avatar5"`).
+    ///
+    /// Unknown values fall back to Avatar1, like ``ResidentProfile/face``.
+    static func postItAssetName(forAvatar avatar: String) -> String {
+        (Face(rawValue: avatar) ?? .avatar1).postItAssetName
+    }
+
+    /// The post-it color asset that matches the avatar's fixed color.
+    ///
+    /// This is the value stored in ``ResidentProfile/color``. The task cards on
+    /// Home and Tasks read it, so a resident's tasks show the same color as
+    /// their avatar.
+    ///
+    /// The avatars repeat six colors in this order: Avatar1 is yellow, Avatar2
+    /// purple, Avatar3 green, Avatar4 blue, Avatar5 pink and Avatar6 orange,
+    /// then Avatar7 is yellow again, and so on. If an avatar is added or
+    /// recolored in the assets, update this table.
+    var postItColor: String {
+        let colors = [
+            "postItYellow",
+            "postItPurple",
+            "postItGreen",
+            "postItBlue",
+            "postItPink",
+            "postItOrange"
+        ]
+
+        let position = Face.allCases.firstIndex(of: self) ?? 0
+        return colors[position % colors.count]
+    }
 }

@@ -85,7 +85,6 @@ struct TaskEditorViewModelTests {
         let editor = TaskEditorViewModel(repository: repository)
         editor.title = "  Lavar a louça  "
         editor.iconKey = " Dish "
-        editor.isPriority = true
         editor.repeatDays = [.monday, .friday]
 
         let saved = await editor.save()
@@ -97,7 +96,6 @@ struct TaskEditorViewModelTests {
         let draft = repository.createdDrafts[0]
         #expect(draft.title == "Lavar a louça")
         #expect(draft.iconKey == "Dish")
-        #expect(draft.isPriority)
         #expect(draft.repeatDays == [.monday, .friday])
         #expect(draft.scheduledDate == nil)
     }
@@ -156,14 +154,12 @@ struct TaskEditorViewModelTests {
             repeatDays: ["monday", "invalido", "friday"],
             scheduledDate: date
         )
-        record["priority"] = NSNumber(value: true)
 
         let editor = TaskEditorViewModel(repository: FakeTaskRepository(), task: record)
 
         #expect(editor.title == "Regar plantas")
         #expect(editor.iconKey == "Plants")
         #expect(editor.scheduledDate == date)
-        #expect(editor.isPriority)
         #expect(editor.repeatDays == [.monday, .friday])
     }
 }

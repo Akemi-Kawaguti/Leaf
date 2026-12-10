@@ -11,6 +11,7 @@ struct TaskView: View {
     }
 }
 
+
 /// How ``HouseholdTasksScreen`` presents the household tasks.
 enum HouseholdTasksMode {
     /// Pending tasks of a day chosen in a week picker, shown as a list of cards.
@@ -144,7 +145,8 @@ private struct TaskListContent: View {
         _model = State(initialValue: TaskViewModel(
             repository: repository,
             currentAccountID: session.accountID,
-            timeZone: session.timeZone
+            timeZone: session.timeZone,
+            showsAllTasks: mode == .tasks
         ))
     }
 
@@ -344,6 +346,7 @@ private struct TaskListContent: View {
                     SheetAddTask(repository: repository) {
                         showAddTask = false
                         refreshID = UUID()
+                        TaskNotificationService.shared.refreshInBackground()
                     }
                     .environment(\.timeZone, session.timeZone)
                     .presentationDetents([.large])
@@ -393,7 +396,7 @@ private struct TaskListContent: View {
                             Image(resident.face.assetName)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 52, height: 52)
+                                .frame(width: 60, height: 60)
                                 .padding(4)
                                 .overlay {
                                     if isSelected {
@@ -423,7 +426,7 @@ private struct TaskListContent: View {
     private func detail(for task: CKRecord) -> some View {
         let card = makeCard(task)
         let canManage = model.canManage(task)
-
+        
         return SheetTaskDetail(
             task: card,
             canManage: canManage,
@@ -434,6 +437,7 @@ private struct TaskListContent: View {
                 Task {
                     if await model.complete(task) {
                         selectedCard = nil
+                        TaskNotificationService.shared.refreshInBackground()
                         if mode == .tasks {
                             selectedSection = .completed
                         }
@@ -449,15 +453,15 @@ private struct TaskListContent: View {
                     showEditTask = false
                     selectedCard = nil
                     refreshID = UUID()
+                    TaskNotificationService.shared.refreshInBackground()
                 },
                 onDelete: {
-                    let deleted = try await model.deleteIfAllowed(task)
-
+                    let deleted = await model.delete(task)
                     if deleted {
+                        TaskNotificationService.shared.refreshInBackground()
                         showEditTask = false
                         selectedCard = nil
                     }
-
                     return deleted
                 }
             )
@@ -487,16 +491,27 @@ private struct TaskListContent: View {
 
         var householdDateStyle = dateStyle
         householdDateStyle.timeZone = session.timeZone
+        
+        let dateLabel: String
+
+        if mode == .home {
+            dateLabel = model.selectedDay.formatted(householdDateStyle)
+        } else if let scheduledDate = record["scheduledDate"] as? Date {
+            dateLabel = scheduledDate.formatted(householdDateStyle)
+        } else if let days = record["repeatDays"] as? [String], !days.isEmpty {
+            dateLabel = "Semanal"
+        } else {
+            dateLabel = "Sem agendamento"
+        }
 
         return TaskCardData(
             id: record.recordID,
             title: record["title"] as? String ?? "Tarefa",
-            date: model.selectedDay.formatted(householdDateStyle),
+            date: dateLabel,
             icon: record["iconKey"] as? String ?? "Dish",
             memberName: resident?.name ?? "Morador",
             memberAvatar: resident?.avatar ?? "Avatar1",
             memberColor: resident?.color ?? "postItBlue",
-            isPriority: (record["priority"] as? NSNumber)?.boolValue ?? false,
             isCompleted: model.completedTasks.contains {
                 $0.recordID == record.recordID
             }

@@ -1,26 +1,25 @@
 //
-//   WeeklyChartViewModelTests.swift
-//  Leaf
+//  WeeklyChartEmptyStateTests.swift
+//  LeafTests
 //
 //  Created by Isabella Avelina on 08/12/26.
 //
 
-
 // MARK: - Resumo dos testes
 // O que cada teste faz:
-// - emptyChartHasMinimumAxis: sem dados, o eixo Y vai até 3 e não há tarefas.
-// - yMaxRoundsUpToMultipleOfThree: o limite do eixo Y é o maior total arredondado para cima em múltiplos de 3.
-// - updateCreatesOneBarPerDay: update(with:) cria uma barra por dia e informa se há tarefas.
-// - updateClearsSelection: update(with:) limpa o dia selecionado no gráfico.
-
+// - notEmptyBeforeFirstLoad: antes de carregar (sem barras) a semana NÃO é vazia,
+//   para o aviso não piscar durante o carregamento.
+// - loadedWeekWithoutTasksIsEmpty: semana carregada com todos os totais em 0 é vazia.
+// - loadedWeekWithTasksIsNotEmpty: semana com ao menos uma tarefa não é vazia.
+// - weekBecomesNotEmptyAfterUpdate: ao recarregar com tarefas, deixa de ser vazia.
 
 import Foundation
 import Testing
 @testable import Leaf
 
-@Suite("Weekly chart view model")
+@Suite("Weekly chart empty state")
 @MainActor
-struct WeeklyChartViewModelTests {
+struct WeeklyChartEmptyStateTests {
 
     private let timeZone = TimeZone(identifier: "America/Sao_Paulo")!
 
@@ -37,53 +36,40 @@ struct WeeklyChartViewModelTests {
         }
     }
 
-    @Test("Sem dados, o eixo Y vai até 3 e não há tarefas")
-    func emptyChartHasMinimumAxis() {
+    @Test("Antes de carregar, a semana não é considerada vazia")
+    func notEmptyBeforeFirstLoad() {
         let chart = WeeklyChartViewModel(timeZone: timeZone)
 
-        #expect(chart.yMax == 3)
-        #expect(chart.yAxisValues == [0, 3])
-        #expect(chart.hasTasks == false)
+        #expect(chart.isEmptyWeek == false)
     }
 
-    @Test("O limite do eixo Y é o maior total arredondado para cima em múltiplos de 3")
-    func yMaxRoundsUpToMultipleOfThree() {
+    @Test("Semana carregada sem tarefas é vazia")
+    func loadedWeekWithoutTasksIsEmpty() {
         let chart = WeeklyChartViewModel(timeZone: timeZone)
 
-        chart.update(with: days(totals: [1, 0, 0, 0, 0, 0, 0]))
-        #expect(chart.yMax == 3)
+        chart.update(with: days(totals: [0, 0, 0, 0, 0, 0, 0]))
 
-        chart.update(with: days(totals: [3, 0, 0, 0, 0, 0, 0]))
-        #expect(chart.yMax == 3)
-
-        chart.update(with: days(totals: [4, 0, 0, 0, 0, 0, 0]))
-        #expect(chart.yMax == 6)
-
-        chart.update(with: days(totals: [0, 7, 0, 0, 0, 0, 0]))
-        #expect(chart.yMax == 9)
-        #expect(chart.yAxisValues == [0, 3, 6, 9])
+        #expect(chart.isEmptyWeek)
     }
 
-    @Test("update(with:) cria uma barra por dia e informa se há tarefas")
-    func updateCreatesOneBarPerDay() {
+    @Test("Semana com tarefas não é vazia")
+    func loadedWeekWithTasksIsNotEmpty() {
         let chart = WeeklyChartViewModel(timeZone: timeZone)
 
         chart.update(with: days(totals: [0, 0, 2, 0, 0, 0, 0]))
 
-        #expect(chart.bars.count == 7)
-        #expect(chart.hasTasks)
+        #expect(chart.isEmptyWeek == false)
     }
 
-    @Test("update(with:) limpa a seleção")
-    func updateClearsSelection() {
+    @Test("Ao recarregar com tarefas, a semana deixa de ser vazia")
+    func weekBecomesNotEmptyAfterUpdate() {
         let chart = WeeklyChartViewModel(timeZone: timeZone)
-        chart.update(with: days(totals: [1, 1, 1, 1, 1, 1, 1]))
-        chart.rawSelectedDate = chart.bars[2].day
-        #expect(chart.selectedBar?.day == chart.bars[2].day)
+        chart.update(with: days(totals: [0, 0, 0, 0, 0, 0, 0]))
+        #expect(chart.isEmptyWeek)
 
-        chart.update(with: days(totals: [2, 2, 2, 2, 2, 2, 2]))
+        chart.update(with: days(totals: [1, 0, 0, 0, 0, 0, 0]))
 
-        #expect(chart.rawSelectedDate == nil)
-        #expect(chart.selectedBar == nil)
+        #expect(chart.isEmptyWeek == false)
     }
 }
+//

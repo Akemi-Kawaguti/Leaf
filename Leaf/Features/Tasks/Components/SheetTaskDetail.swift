@@ -65,7 +65,7 @@ struct SheetTaskDetail: View {
                         
                         VStack(spacing: 3) {
                             
-                            Image(task.memberAvatar)
+                            Image(Face.postItAssetName(forAvatar: task.memberAvatar))
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 38, height: 38)
@@ -147,8 +147,7 @@ struct SheetTaskDetail: View {
             icon: "Dish",
             memberName: "Mirella",
             memberAvatar: "Avatar5",
-            memberColor: "postItPink",
-            isPriority: true
+            memberColor: "postItPink"
         )
     )
     .presentationDetents([.medium])

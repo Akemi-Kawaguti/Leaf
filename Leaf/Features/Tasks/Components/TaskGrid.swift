@@ -54,7 +54,6 @@ struct TaskGrid: View {
             memberName: "Mirella",
             memberAvatar: "Avatar5",
             memberColor: "postItPink",
-            isPriority: true
         ),
         TaskCardData(
             title: "Organizar o quarto",
@@ -63,7 +62,6 @@ struct TaskGrid: View {
             memberName: "Marcus",
             memberAvatar: "Avatar1",
             memberColor: "postItBlue",
-            isPriority: false
         )
     ]
 

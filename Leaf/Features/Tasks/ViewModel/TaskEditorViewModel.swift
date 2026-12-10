@@ -18,8 +18,6 @@ final class TaskEditorViewModel {
     var iconKey: String
     /// The scheduled date, or `nil` for an unscheduled task.
     var scheduledDate: Date?
-    /// Whether the task is a priority.
-    var isPriority: Bool
     /// The weekdays on which the task repeats.
     var repeatDays: Set<WeekDay>
 
@@ -48,7 +46,6 @@ final class TaskEditorViewModel {
         title = task?["title"] as? String ?? ""
         iconKey = task?["iconKey"] as? String ?? ""
         scheduledDate = task?["scheduledDate"] as? Date
-        isPriority = (task?["priority"] as? NSNumber)?.boolValue ?? false
 
         let storedDays = task?["repeatDays"] as? [String] ?? []
         repeatDays = Set(storedDays.compactMap(WeekDay.init(rawValue:)))
@@ -74,7 +71,6 @@ final class TaskEditorViewModel {
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             iconKey: iconKey.trimmingCharacters(in: .whitespacesAndNewlines),
             scheduledDate: scheduledDate,
-            isPriority: isPriority,
             repeatDays: repeatDays
         )
 

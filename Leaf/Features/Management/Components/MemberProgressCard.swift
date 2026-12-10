@@ -25,7 +25,7 @@ struct MemberProgressCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background, in: .rect(cornerRadius: 16))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 16))
     }
     
     /// One row: the name, the completed and total counts, and a progress bar.

@@ -56,6 +56,7 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
     /// The avatar chosen on the profile screen.
     ///
     /// Reading returns ``Face/avatar1`` when no valid avatar is stored.
+    /// Writing also sets ``ResidentDraft/color`` to the avatar's post-it color.
     var profileFace: Face {
         get {
             guard let avatar = resident.avatar, let face = Face(rawValue: avatar) else {
@@ -65,6 +66,8 @@ struct OnboardingDraft: Codable, Equatable, Sendable {
         }
         set {
             resident.avatar = newValue.assetName
+            // The color always follows the avatar, so the two cannot disagree.
+            resident.color = newValue.postItColor
         }
     }
 }

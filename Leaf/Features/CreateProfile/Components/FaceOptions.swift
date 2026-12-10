@@ -16,7 +16,9 @@ struct FaceOptions: View {
     @Binding var selectedFace: Face
     @State private var currentPage: Int? = 0
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+    /// Five columns. The small gap lets each avatar fill almost the whole cell, which
+    /// matches the size of the avatars in the prototype.
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 5)
     private let facesPerPage = 10
 
     /// All avatars, split into pages.
@@ -31,11 +33,14 @@ struct FaceOptions: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(pages.indices, id: \.self) { index in
-                        LazyVGrid(columns: columns, spacing: 28) {
+                        LazyVGrid(columns: columns, spacing: 18) {
                             ForEach(pages[index]) { face in
                                 faceButton(face)
                             }
                         }
+                        // Room for the selection outline, which extends past the avatar,
+                        // so the scroll view does not clip it.
+                        .padding(4)
                         .containerRelativeFrame(.horizontal)
                         .id(index)
                     }
@@ -54,31 +59,33 @@ struct FaceOptions: View {
     }
 
     /// A button that selects an avatar and outlines it when selected.
+    ///
+    /// The avatar fills the whole cell (no inner padding) and the outline is drawn a few
+    /// points outside it, as in the prototype.
     private func faceButton(_ face: Face) -> some View {
         let isSelected = selectedFace == face
 
         return Button {
             selectedFace = face
         } label: {
-            ZStack {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color("AccentColor"), lineWidth: 2)
-                        .padding(2)
+            Image(face.assetName)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(Color("AccentColor"), lineWidth: 2)
+                            .padding(-3)
+                    }
                 }
-
-                Image(face.rawValue)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(7)
-            }
-            .frame(maxWidth: .infinity)
-            .aspectRatio(1, contentMode: .fit)
-            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .clipped()
-            .animation(.easeInOut(duration: 0.2), value: selectedFace)
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .animation(.easeInOut(duration: 0.2), value: selectedFace)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(face.assetName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// The page indicators, highlighting the visible page.
@@ -98,7 +105,14 @@ struct FaceOptions: View {
     }
 }
 
-#Preview {
-    FaceOptions(selectedFace: .constant(.avatar1))
-        .padding()
+#Preview("Como no protótipo") {
+    // Avatar 3 selected and 16 pt of horizontal margin, like the profile screen.
+    FaceOptions(selectedFace: .constant(.avatar3))
+        .padding(.horizontal, 16)
+}
+
+#Preview("Escuro") {
+    FaceOptions(selectedFace: .constant(.avatar3))
+        .padding(.horizontal, 16)
+        .preferredColorScheme(.dark)
 }
