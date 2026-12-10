@@ -145,7 +145,8 @@ private struct TaskListContent: View {
         _model = State(initialValue: TaskViewModel(
             repository: repository,
             currentAccountID: session.accountID,
-            timeZone: session.timeZone
+            timeZone: session.timeZone,
+            showsAllTasks: mode == .tasks
         ))
     }
 
@@ -245,10 +246,15 @@ private struct TaskListContent: View {
                         ProgressView()
                     } else if records.isEmpty && model.loadError == nil
                                 && model.failureCount == 0 {
-                        Text(selectedSection == .toDo
-                             ? "Nenhuma tarefa a fazer neste dia."
-                             : "Nenhuma tarefa concluída neste dia.")
-                            .foregroundStyle(.secondary)
+                        if mode == .home {
+                            Text("Nenhuma tarefa a fazer neste dia.")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(selectedSection == .toDo
+                                 ? "Nenhuma tarefa a fazer."
+                                 : "Nenhuma tarefa concluída.")
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     ScrollView(showsIndicators: false) {
@@ -434,11 +440,23 @@ private struct TaskListContent: View {
 
         var householdDateStyle = dateStyle
         householdDateStyle.timeZone = session.timeZone
+        
+        let dateLabel: String
+
+        if mode == .home {
+            dateLabel = model.selectedDay.formatted(householdDateStyle)
+        } else if let scheduledDate = record["scheduledDate"] as? Date {
+            dateLabel = scheduledDate.formatted(householdDateStyle)
+        } else if let days = record["repeatDays"] as? [String], !days.isEmpty {
+            dateLabel = "Semanal"
+        } else {
+            dateLabel = "Sem agendamento"
+        }
 
         return TaskCardData(
             id: record.recordID,
             title: record["title"] as? String ?? "Tarefa",
-            date: model.selectedDay.formatted(householdDateStyle),
+            date: dateLabel,
             icon: record["iconKey"] as? String ?? "Dish",
             memberName: resident?.name ?? "Morador",
             memberAvatar: resident?.avatar ?? "Avatar1",

@@ -144,6 +144,70 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: result.records, failureCount: result.failureCount)
     }
     
+    func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int) {
+        let household = try await resolveHousehold()
+
+        let tasks = try await fetchRecords(
+            matching: CKQuery(recordType: "Task", predicate: NSPredicate(value: true)),
+            in: household.zoneID,
+            database: household.database
+        )
+
+        guard !tasks.records.isEmpty else {
+            return ([], [], tasks.failureCount)
+        }
+
+        let completions = try await fetchRecords(
+            matching: CKQuery(recordType: "Completion",predicate: NSPredicate(value: true)),
+            in: household.zoneID,
+            database: household.database,
+            desiredKeys: ["chore", "occurrenceDate"]
+        )
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+
+        var completedEver = Set<CKRecord.ID>()
+        var completedOnDay = Set<CKRecord.ID>()
+        var unreadableCompletions = completions.failureCount
+
+        for completion in completions.records {
+            guard let chore = completion["chore"] as? CKRecord.Reference,
+                  let occurrenceDate = completion["occurrenceDate"] as? Date else {
+                unreadableCompletions += 1
+                continue
+            }
+
+            completedEver.insert(chore.recordID)
+
+            if calendar.isDate(occurrenceDate, inSameDayAs: day) {
+                completedOnDay.insert(chore.recordID)
+            }
+        }
+
+        var pending: [CKRecord] = []
+        var completed: [CKRecord] = []
+
+        for task in tasks.records {
+            let repeatDays = task["repeatDays"] as? [String] ?? []
+            let isCompleted = repeatDays.isEmpty
+                ? completedEver.contains(task.recordID)
+                : completedOnDay.contains(task.recordID)
+
+            if isCompleted {
+                completed.append(task)
+            } else if unreadableCompletions == 0 {
+                pending.append(task)
+            }
+        }
+
+        return (
+            pending: pending,
+            completed: completed,
+            failureCount: tasks.failureCount + unreadableCompletions
+        )
+    }
+    
     func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
