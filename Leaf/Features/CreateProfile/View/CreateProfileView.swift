@@ -75,7 +75,7 @@ struct CreateProfileView: View {
 
                     VStack(alignment: .leading, spacing: 20) {
 
-                        Text("Escolha uma carinha")
+                        Text("Escolha um Leafmoji")
                             .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.primary)
 
