@@ -8,8 +8,14 @@
 import Foundation
 import CloudKit
 
+/// Helpers shared by the CloudKit repositories.
 enum CloudKitSupport {
 
+    /// Runs a CloudKit operation and turns CloudKit errors into ``HouseholdRepositoryError``.
+    ///
+    /// - Parameters:
+    ///   - recordID: The record involved, used in `.recordNotFound` and `.saveConflict`.
+    ///   - operation: The work to run.
     static func performCloudKitOperation<T>(
         recordID: @autoclosure () -> CKRecord.ID? = nil,
         operation: () async throws -> T
@@ -28,6 +34,9 @@ enum CloudKitSupport {
         }
     }
 
+    /// Checks that a record belongs to the zone of the context.
+    ///
+    /// - Throws: ``HouseholdRepositoryError/zoneMismatch(expected:actual:)`` when it does not.
     static func validateZoneMatch(
         recordID: CKRecord.ID,
         context: HouseholdContext
@@ -40,6 +49,7 @@ enum CloudKitSupport {
         }
     }
 
+    /// Fetches a record, or returns `nil` if it does not exist.
     static func fetchExistingRecord(
         withID recordID: CKRecord.ID,
         in database: CKDatabase
@@ -51,6 +61,7 @@ enum CloudKitSupport {
         }
     }
 
+    /// Maps a `CKError` to the ``HouseholdRepositoryError`` that the app shows.
     static func mapError(
         _ ckError: CKError,
         recordID: CKRecord.ID? = nil

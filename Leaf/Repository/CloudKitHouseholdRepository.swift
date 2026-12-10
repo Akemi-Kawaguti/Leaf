@@ -8,14 +8,23 @@
 import Foundation
 import CloudKit
 
+/// Reads and writes the `Household` record in CloudKit.
+///
+/// The record lives in the household zone, in the private database for the owner and in the shared database for participants.
 struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
     
     private let residentRepository: any ResidentRepositoryProtocol
     
+    /// Creates the repository with a custom resident repository, for example in tests.
+    ///
+    /// - Parameter residentRepository: The repository used to find the current resident.
     init(residentRepository: any ResidentRepositoryProtocol) {
         self.residentRepository = residentRepository
     }
     
+    /// Creates the repository for a CloudKit container.
+    ///
+    /// - Parameter container: The container that holds the household data. Defaults to the app's container.
     init(container: CKContainer = .default()) {
         self.residentRepository = CloudKitResidentRepository(container: container)
     }
@@ -31,6 +40,9 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         resident.id == household.adminResidentID
     }
     
+    /// Returns the household of the zone, or `nil` if it does not exist yet.
+    ///
+    /// - Parameter context: The database and zone to read.
     func fetchHousehold(
         in context: HouseholdContext
     ) async throws -> HouseholdInfo? {
@@ -63,6 +75,15 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         }
     }
     
+    /// Returns the household of the zone, creating it if it does not exist.
+    ///
+    /// If the household already exists it is returned unchanged.
+    ///
+    /// - Parameters:
+    ///   - name: The household name.
+    ///   - timeZone: The time zone that the whole household uses.
+    ///   - adminResidentID: The record ID of the resident who administers the household.
+    ///   - context: The database and zone where the household is stored.
     func getOrCreateHousehold(
         name: String,
         timeZone: TimeZone,
@@ -126,6 +147,11 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         }
     }
     
+    /// Removes a resident from the household. Only the administrator can do it.
+    ///
+    /// Deletes the `Resident` record and removes the person from the zone share. Tasks and completions stay. Removing someone twice is not an error.
+    ///
+    /// - Throws: `.notHouseholdAdmin`, `.cannotRemoveAdministrator`, `.zoneMismatch` or a mapped CloudKit error.
     func removeResident(
         _ resident: ResidentProfile,
         from household: HouseholdInfo,
@@ -174,6 +200,9 @@ struct CloudKitHouseholdRepository: HouseholdRepositoryProtocol {
         }
     }
     
+    /// Permanently deletes the household zone and every record in it. Only the administrator can do it.
+    ///
+    /// - Throws: `.notHouseholdAdmin`, `.recordNotFound` or a mapped CloudKit error.
     func deleteHousehold(
         _ household: HouseholdInfo,
         in context: HouseholdContext

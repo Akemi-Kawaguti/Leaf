@@ -24,6 +24,7 @@ struct SegmentedControl: View {
         case completed = "Concluídas"
     }
     
+    /// The segments and the selected one.
     var body: some View {
         HStack(spacing: 5) {
             ForEach(TaskSection.allCases, id: \.self) { tab in

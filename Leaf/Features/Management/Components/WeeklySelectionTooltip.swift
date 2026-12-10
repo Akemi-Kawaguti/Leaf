@@ -16,6 +16,7 @@ struct WeeklySelectionTooltip: View {
     /// The background color of the bubble.
     let color: Color
 
+    /// The completed count and the total.
     var body: some View {
         VStack(spacing: 2) {
             Text("\(completed)/\(total)")

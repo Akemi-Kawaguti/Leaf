@@ -19,6 +19,7 @@ struct MembersSectionView: View {
     @State private var showsDeleteConfirmation = false
     @State private var deleteError: String?
 
+    /// The header, the removal hint and the row of avatars.
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header

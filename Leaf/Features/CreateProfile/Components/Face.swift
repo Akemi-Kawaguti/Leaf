@@ -12,35 +12,65 @@ import Foundation
 /// The raw value is the name of the image asset and is the value stored in
 /// ``ResidentProfile/avatar``.
 enum Face: String, CaseIterable, Identifiable {
+    /// Avatar 1, with the yellow post-it color.
     case avatar1 = "Avatar1"
+    /// Avatar 2, with the purple post-it color.
     case avatar2 = "Avatar2"
+    /// Avatar 3, with the green post-it color.
     case avatar3 = "Avatar3"
+    /// Avatar 4, with the blue post-it color.
     case avatar4 = "Avatar4"
+    /// Avatar 5, with the pink post-it color.
     case avatar5 = "Avatar5"
+    /// Avatar 6, with the orange post-it color.
     case avatar6 = "Avatar6"
+    /// Avatar 7, with the yellow post-it color.
     case avatar7 = "Avatar7"
+    /// Avatar 8, with the purple post-it color.
     case avatar8 = "Avatar8"
+    /// Avatar 9, with the green post-it color.
     case avatar9 = "Avatar9"
+    /// Avatar 10, with the blue post-it color.
     case avatar10 = "Avatar10"
+    /// Avatar 11, with the pink post-it color.
     case avatar11 = "Avatar11"
+    /// Avatar 12, with the orange post-it color.
     case avatar12 = "Avatar12"
+    /// Avatar 13, with the yellow post-it color.
     case avatar13 = "Avatar13"
+    /// Avatar 14, with the purple post-it color.
     case avatar14 = "Avatar14"
+    /// Avatar 15, with the green post-it color.
     case avatar15 = "Avatar15"
+    /// Avatar 16, with the blue post-it color.
     case avatar16 = "Avatar16"
+    /// Avatar 17, with the pink post-it color.
     case avatar17 = "Avatar17"
+    /// Avatar 18, with the orange post-it color.
     case avatar18 = "Avatar18"
+    /// Avatar 19, with the yellow post-it color.
     case avatar19 = "Avatar19"
+    /// Avatar 20, with the purple post-it color.
     case avatar20 = "Avatar20"
+    /// Avatar 21, with the green post-it color.
     case avatar21 = "Avatar21"
+    /// Avatar 22, with the blue post-it color.
     case avatar22 = "Avatar22"
+    /// Avatar 23, with the pink post-it color.
     case avatar23 = "Avatar23"
+    /// Avatar 24, with the orange post-it color.
     case avatar24 = "Avatar24"
+    /// Avatar 25, with the yellow post-it color.
     case avatar25 = "Avatar25"
+    /// Avatar 26, with the purple post-it color.
     case avatar26 = "Avatar26"
+    /// Avatar 27, with the green post-it color.
     case avatar27 = "Avatar27"
+    /// Avatar 28, with the blue post-it color.
     case avatar28 = "Avatar28"
+    /// Avatar 29, with the pink post-it color.
     case avatar29 = "Avatar29"
+    /// Avatar 30, with the orange post-it color.
     case avatar30 = "Avatar30"
 
     /// The raw value, which identifies the avatar.

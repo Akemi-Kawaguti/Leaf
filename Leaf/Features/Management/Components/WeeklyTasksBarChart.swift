@@ -15,6 +15,7 @@ struct WeeklyTasksBarChart: View {
     /// The color of the bars.
     let color: Color
 
+    /// The chart with a pair of bars for each day.
     var body: some View {
         @Bindable var viewModel = viewModel
 

@@ -36,6 +36,7 @@ struct CloudKitHouseholdContextResolver: HouseholdContextResolving {
         self.container = container
     }
 
+    /// The household context of the signed-in account, or `nil` if it has no household zone.
     func currentContext() async throws -> HouseholdContext? {
         try await CloudKitSupport.performCloudKitOperation {
             let sharedDatabase = container.sharedCloudDatabase

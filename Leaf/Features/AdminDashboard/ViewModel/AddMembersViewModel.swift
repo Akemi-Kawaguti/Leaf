@@ -66,6 +66,7 @@ final class AddMembersViewModel {
         shareToPresent = nil
     }
     
+    /// Clears the invitation error after it was shown.
     func clearInvitationError() {
         invitationError = nil
     }

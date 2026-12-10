@@ -17,6 +17,7 @@ struct TaskTextField: View {
     /// The text shown while the field is empty.
     var placeholder: String = "Título"
 
+    /// The text field with a rounded background.
     var body: some View {
         TextField(placeholder, text: $text)
             .font(.system(size: 14, weight: .regular))

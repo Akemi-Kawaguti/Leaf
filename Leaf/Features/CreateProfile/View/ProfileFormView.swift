@@ -38,6 +38,7 @@ struct ProfileFormView: View {
         trimmedName.isEmpty || isBusy
     }
 
+    /// The title, the avatar, the name field and the button.
     var body: some View {
 
         VStack(alignment: .leading, spacing: 0) {

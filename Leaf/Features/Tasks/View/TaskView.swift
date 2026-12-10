@@ -6,6 +6,7 @@ import SwiftUI
 ///
 /// The content is provided by ``HouseholdTasksScreen`` in the ``HouseholdTasksMode/tasks`` mode.
 struct TaskView: View {
+    /// The task list.
     var body: some View {
         HouseholdTasksScreen(mode: .tasks)
     }
@@ -28,6 +29,7 @@ enum HouseholdTasksMode {
 /// ``Foundation/Notification/Name/householdDatabaseDidChange`` is posted.
 struct HouseholdTasksScreen: View {
     
+    /// The household of the signed-in account, if setup is complete.
     @Environment(\.leafHousehold) private var leafHousehold
     
     /// How the tasks are presented.
@@ -45,6 +47,7 @@ struct HouseholdTasksScreen: View {
     @State private var setupError: String?
     @State private var setupID = UUID()
 
+    /// The content that matches the household loading state.
     var body: some View {
         ZStack {
             Color.appBg
@@ -125,16 +128,23 @@ struct HouseholdTasksScreen: View {
 
 /// What the task list needs once the household is known.
 private struct TaskListSession {
+    /// The database and zone of the household.
     let context: HouseholdContext
+    /// The record ID of the household.
     let householdID: CKRecord.ID
+    /// The signed-in account.
     let accountID: CKRecord.ID
+    /// The household time zone.
     let timeZone: TimeZone
 }
 
 /// The task list of a loaded household.
 private struct TaskListContent: View {
+    /// The loaded household session.
     let session: TaskListSession
+    /// The repository that reads and changes tasks.
     let repository: any TaskRepositoryProtocol
+    /// Whether the list is the Home or the Tasks tab.
     let mode: HouseholdTasksMode
 
     @State private var model: TaskViewModel
@@ -149,6 +159,7 @@ private struct TaskListContent: View {
 
     private let residentRepository = CloudKitResidentRepository()
 
+    /// Creates the list for a session.
     init(session: TaskListSession, repository: any TaskRepositoryProtocol, mode: HouseholdTasksMode) {
         self.session = session
         self.repository = repository
@@ -228,7 +239,9 @@ private struct TaskListContent: View {
 
     /// Restarts the task load when the selected day or the refresh revision changes.
     private struct TaskLoadID: Hashable {
+        /// The day being shown, or `nil` outside the Home tab.
         let day: Date?
+        /// Changes to force a reload.
         let revision: UUID
     }
 
@@ -239,6 +252,7 @@ private struct TaskListContent: View {
         )
     }
 
+    /// The task list, the filters and the sheets.
     var body: some View {
         NavigationStack {
             ZStack {

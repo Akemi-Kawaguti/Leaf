@@ -14,6 +14,7 @@ struct MemberProgressCard: View {
     /// The current user, whose row is labeled "Você".
     let currentResidentID: ResidentProfile.ID
 
+    /// The title and one progress row for each member.
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Tarefas por membro")

@@ -21,6 +21,7 @@ struct MainTabView: View {
     /// The selected tab.
     @Binding var selectedTab: MainTab
     
+    /// The tab bar with the home, tasks and management tabs.
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab("Leaf", systemImage: "leaf", value: .home) {

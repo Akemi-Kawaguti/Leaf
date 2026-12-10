@@ -9,6 +9,9 @@ import Foundation
 import CloudKit
 import os
 
+/// Reads and writes the `Resident` records of a household in CloudKit.
+///
+/// The record ID is `"resident-"` plus the iCloud account's record name, so one account always has the same profile.
 struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     private static let logger = Logger(
@@ -18,10 +21,14 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
 
     private let container: CKContainer
 
+    /// Creates the repository for a CloudKit container.
+    ///
+    /// - Parameter container: The container that holds the household data. Defaults to the app's container.
     init(container: CKContainer = .default()) {
         self.container = container
     }
 
+    /// The record ID of the current account's resident in the zone. The record may not exist yet.
     func currentResidentRecordID(
         in context: HouseholdContext
     ) async throws -> CKRecord.ID {
@@ -34,6 +41,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         }
     }
 
+    /// Returns the current account's resident, creating it from the draft if it does not exist.
     func getOrCreateCurrentResident(
         draft: ResidentDraft,
         householdID: CKRecord.ID,
@@ -93,6 +101,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         }
     }
 
+    /// Returns the current account's resident, or `nil` if it does not exist.
     func fetchCurrentResident(
         in context: HouseholdContext
     ) async throws -> ResidentProfile? {
@@ -113,6 +122,9 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         }
     }
 
+    /// Changes only the fields present in the draft and returns the saved resident.
+    ///
+    /// - Throws: `.recordNotFound` if the profile does not exist, or a mapped CloudKit error.
     func updateCurrentResident(
         draft: ResidentDraft,
         in context: HouseholdContext
@@ -135,6 +147,7 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
         }
     }
 
+    /// Returns one page of the household's residents. See ``ResidentRepositoryProtocol/fetchResidents(householdID:cursor:limit:in:)``.
     func fetchResidents(
         householdID: CKRecord.ID,
         cursor: CKQueryOperation.Cursor?,

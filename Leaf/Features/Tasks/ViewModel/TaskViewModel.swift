@@ -79,6 +79,7 @@ final class TaskViewModel {
         return recentCreations.map(\.record) + pending
     }
 
+    /// Forgets the tasks kept for the recent days, so the next load reads them again.
     func invalidateDayCache() {
         recentDays.removeAll()
     }
@@ -297,6 +298,9 @@ final class TaskViewModel {
         }
     }
 
+    /// Deletes a task if the current user may manage it.
+    ///
+    /// - Returns: `true` if the task was deleted, `false` if the user cannot manage it or it is already being changed.
     func deleteIfAllowed(_ task: CKRecord) async throws -> Bool {
         guard canManage(task),
               busyTaskIDs.insert(task.recordID).inserted else {

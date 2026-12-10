@@ -16,6 +16,7 @@ struct TriangleToCircle: Shape {
     /// The corner radius of the triangle when `progress` is `0`.
     @AnimatableIgnored var cornerRadius: CGFloat = 30
 
+    /// The shape between a triangle and a circle for the current `progress`.
     nonisolated func path(in rect: CGRect) -> Path {
         let p = max(0, min(1, progress))
         let shortestSide = min(rect.width, rect.height)

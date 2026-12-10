@@ -9,9 +9,13 @@ import SwiftUI
 import CloudKit
 
 private enum ScheduleMode: Hashable {
+    /// When the task happens.
     case unscheduled
+    /// The task has no date.
     case once
+    /// The task happens on one day.
     case weekly
+/// The task repeats on days of the week.
 }
 
 /// A sheet that creates a task or edits an existing one.
@@ -56,6 +60,13 @@ struct SheetAddTask: View {
     private var panel: Color { Color(uiColor: .systemGray5) }
     private var tile: Color { Color(uiColor: .systemGray4) }
 
+    /// Creates the sheet.
+    ///
+    /// - Parameters:
+    ///   - repository: The repository that saves the task.
+    ///   - task: The task to edit. Pass `nil` to create one.
+    ///   - onDelete: Deletes the task. Pass `nil` to hide the delete button.
+    ///   - onSaved: Called after the task was saved.
     init(
         repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
         task: CKRecord? = nil,
@@ -103,6 +114,7 @@ struct SheetAddTask: View {
             && (scheduleMode != .weekly || !editor.repeatDays.isEmpty)
     }
 
+    /// The form, the toolbar and the alerts.
     var body: some View {
         NavigationStack {
             Form {
@@ -416,12 +428,17 @@ struct SheetAddTask: View {
 
 /// The toolbar used when creating or editing a task.
 struct SheetsToolbar: ToolbarContent {
+    /// Called when the user confirms.
     let onConfirm: () -> Void
+    /// Called when the user closes the sheet.
     let onClose: () -> Void
+    /// The title of the toolbar.
     let title: String
-    var isConfirmDisabled = false
+    /// Whether the confirm button is disabled.
+    var isConfirmDisabled: Bool = false
     var isSaving = false
 
+    /// The close and confirm buttons.
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(role: .close, action: onClose)

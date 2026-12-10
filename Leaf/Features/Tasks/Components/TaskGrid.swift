@@ -19,6 +19,7 @@ struct TaskGrid: View {
         GridItem(.adaptive(minimum: 179, maximum: 179), spacing: 12)
     ]
 
+    /// The cards in a two-column grid.
     var body: some View {
         LazyVGrid(
             columns: columns,

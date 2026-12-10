@@ -44,6 +44,7 @@ extension Error {
 // MARK: - Household and resident errors
 
 private extension HouseholdRepositoryError {
+    /// The message in Portuguese that is shown to the user.
     var leafDescription: String {
         switch self {
         case .missingRequiredName:
@@ -128,6 +129,7 @@ private extension HouseholdRepositoryError {
 // MARK: - Task and invitation errors defined by Leaf
 
 private extension CloudKitError {
+    /// The message in Portuguese that is shown to the user.
     var leafDescription: String {
         switch self {
         case .cannotFindHousehold:
@@ -175,6 +177,7 @@ private extension CloudKitError {
 // MARK: - Errors returned by Apple's CloudKit framework
 
 private enum LeafCloudKitMessage {
+    /// The message of a `CKError`. A partial failure joins the messages of its items.
     static func describe(_ error: CKError) -> String {
         if error.code == .partialFailure,
            let errors = error.partialErrorsByItemID,
@@ -195,6 +198,7 @@ private enum LeafCloudKitMessage {
         return describe(error.code)
     }
 
+    /// The message for a busy iCloud, with the wait time if CloudKit gave one.
     static func waitMessage(_ seconds: TimeInterval?) -> String {
         guard let seconds, seconds.isFinite, seconds > 0 else {
             return "O iCloud está ocupado. Aguarde um momento e tente novamente."
@@ -204,6 +208,7 @@ private enum LeafCloudKitMessage {
         return "O iCloud está ocupado. Tente novamente em \(delay) s."
     }
 
+    /// The message for a CloudKit error code.
     static func describe(_ code: CKError.Code) -> String {
         switch code {
         case .internalError:

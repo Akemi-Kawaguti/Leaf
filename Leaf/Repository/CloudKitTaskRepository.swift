@@ -17,10 +17,16 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
     
     private let readContext: HouseholdContext?
 
+    /// Creates the repository.
+    ///
+    /// - Parameter readContext: A fixed household to read from. Pass `nil` to find the household of the signed-in account.
     init(readContext: HouseholdContext? = nil) {
         self.readContext = readContext
     }
     
+    /// Creates the household zone for the signed-in account.
+    ///
+    /// - Throws: ``CloudKitError/alreadyParticipatesInHousehold`` or ``CloudKitError/alreadyOwnsHousehold`` if the account already has a household.
     func createHousehold() async throws {
         let container = CKContainer.default()
         
@@ -59,6 +65,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         try await saveZone(CKRecordZone(zoneName: "Household"))
     }
     
+    /// Returns the zone share that is used to invite people, creating it if needed.
     func prepareHouseholdShare() async throws -> CKShare {
         let container = CKContainer.default()
         let privateDatabase = container.privateCloudDatabase
@@ -95,6 +102,10 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return share
     }
     
+    /// Accepts an invitation to join another account's household.
+    ///
+    /// - Parameter metadata: The metadata of the share that the user opened.
+    /// - Throws: ``CloudKitError/alreadyOwnsHousehold`` or ``CloudKitError/alreadyParticipatesInHousehold`` if the account already has a household.
     func acceptHouseholdInvitation(_ metadata: CKShare.Metadata) async throws {
         let container = CKContainer(identifier: metadata.containerIdentifier)
 
@@ -158,6 +169,9 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         }
     }
     
+    /// Lists every task of the household.
+    ///
+    /// - Returns: The task records and how many records could not be read.
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int) {
         let household = try await readHousehold()
         let query = CKQuery(recordType: "Task", predicate: NSPredicate(value: true))
@@ -167,10 +181,19 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: result.records, failureCount: result.failureCount)
     }
     
+    /// Lists every task of the household in a given zone.
+    ///
+    /// - Parameter context: The database and zone to read.
     func listTasks(in context: HouseholdContext) async throws -> (tasks: [CKRecord], failureCount: Int) {
         try await CloudKitTaskRepository(readContext: context).listTasks()
     }
     
+    /// Builds the weekly report: tasks and completions for each day of the ISO week that contains `selectedDay`, plus totals by task author.
+    ///
+    /// - Parameters:
+    ///   - selectedDay: Any day of the week.
+    ///   - timeZone: The household time zone, which decides where each day starts.
+    ///   - currentAccountID: The signed-in account, used to name the author of its tasks.
     func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = timeZone
@@ -358,6 +381,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (firstCompletion, uncertainIDs, failureCount)
     }
     
+    /// Lists the pending and the completed tasks of a day in one call.
     func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int) {
         let household = try await readHousehold()
 
@@ -468,6 +492,9 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (done, unknown, failures)
     }
     
+    /// Lists the tasks that are pending on a day.
+    ///
+    /// Scheduled and repeating tasks are checked against that day. An unscheduled task is pending from its creation day until it is completed.
     func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -523,6 +550,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: pending, failureCount: failureCount)
     }
     
+    /// Lists the tasks that were completed on a day.
     func listCompletedTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
         let household = try await readHousehold()
         let completed = try await completedTaskIDs(for: day, timeZone: timeZone, in: household)
@@ -693,6 +721,9 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return completion
     }
     
+    /// Marks a task occurrence as completed and returns the `Completion` record.
+    ///
+    /// Completing the same occurrence twice returns the existing record.
     func completeTask(id: CKRecord.ID, occurrenceDate: Date, timeZone: TimeZone) async throws -> CKRecord {
         let (database, task) = try await taskForMutation(withID: id)
         
@@ -949,6 +980,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return repeats(task, on: selectedWeekday)
     }
     
+    /// Changes a task with the values of a draft.
     func editTask(id: CKRecord.ID, using draft: ChoreDraft) async throws {
         let (database, task) = try await taskForMutation(withID: id)
         apply(draft, to: task)
@@ -956,6 +988,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await database.save(task)
     }
     
+    /// Deletes a task and returns its record ID.
     func deleteTask(id: CKRecord.ID) async throws -> CKRecord.ID {
         let (database, task) = try await taskForMutation(withID: id)
         return try await database.deleteRecord(withID: task.recordID)
@@ -985,6 +1018,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         _ = try await database.save(subscription)
     }
 
+    /// Subscribes to changes of the private and shared household databases, so the app is notified when another member changes data.
     func registerHouseholdSubscriptions() async throws {
         let container = CKContainer.default()
 
@@ -1039,6 +1073,7 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         throw CloudKitError.cannotFindHousehold
     }
     
+    /// The database and zone of the signed-in account's household.
     func householdContext() async throws -> HouseholdContext {
         let household = try await resolveHousehold()
         

@@ -16,6 +16,7 @@ struct OnboardingAnimation: View {
     /// Toggled to replay the animation, every 7.2 seconds while the screen is visible.
     @State private var trigger = false
     
+    /// The animated post-its.
     var body: some View {
         ZStack {
             Color.appBg

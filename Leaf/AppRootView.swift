@@ -9,9 +9,15 @@ import CloudKit
 import SwiftUI
 
 extension EnvironmentValues {
+    /// The household setup result of the signed-in account, once onboarding is complete.
+    ///
+    /// Views read it with `@Environment(\.leafHousehold)` to get the household, the resident and the CloudKit context.
     @Entry var leafHousehold: HouseholdSetupResult? = nil
 }
 
+/// The root of the app.
+///
+/// Shows onboarding until the household is set up, then the main tabs. It also accepts household invitations received through the share link.
 struct AppRootView: View {
     
     @State private var inbox = HouseholdInvitationInbox.shared
@@ -30,10 +36,13 @@ struct AppRootView: View {
     }
     
     private struct AcceptanceID: Hashable {
+        /// The invitation being accepted, or `nil` when there is none.
         let invitationID: UUID?
+        /// Changes on each retry so the acceptance task restarts.
         let retryID: UUID
     }
     
+    /// The onboarding flow, the invitation states or the main tabs.
     var body: some View {
         Group {
             if inbox.pending != nil {

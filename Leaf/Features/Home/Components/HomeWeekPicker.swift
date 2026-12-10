@@ -1,8 +1,12 @@
 import SwiftUI
 
+/// The week strip of the Home tab, with a button that opens a calendar.
 struct HomeWeekPicker: View {
+    /// The day that is selected.
     let selectedDay: Date
+    /// The household time zone, which decides where each day starts.
     let timeZone: TimeZone
+    /// Called with the day the user picks.
     let onSelect: (Date) -> Void
     
     @State private var referenceDate = Date.now
@@ -24,6 +28,7 @@ struct HomeWeekPicker: View {
         Date.FormatStyle(locale: locale, calendar: calendar, timeZone: timeZone)
     }
     
+    /// The week of days and the calendar button.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
