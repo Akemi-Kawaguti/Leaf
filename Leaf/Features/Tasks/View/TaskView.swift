@@ -492,7 +492,7 @@ private struct TaskListContent: View {
                     id: record.recordID,
                     title: record["title"] as? String ?? "Tarefa",
                     date: model.selectedDay.formatted(householdDateStyle),
-                    icon: record["iconKey"] as? String ?? "Dish",
+                    icon: record["iconKey"] as? String ?? TaskIconChoice.general.rawValue,
                     memberName: resident?.name ?? "Morador",
                     memberAvatar: resident?.avatar ?? "Avatar1",
                     memberColor: resident?.color ?? "postItBlue",

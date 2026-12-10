@@ -7,8 +7,8 @@
 
 import SwiftUI
 
-/// An icon available when creating or editing a household task.
 enum TaskIconChoice: String, CaseIterable, Identifiable {
+    case general = "House"
     case sweep = "Sweeping"
     case dishes = "Dish"
     case laundry = "Laundry"
@@ -17,56 +17,51 @@ enum TaskIconChoice: String, CaseIterable, Identifiable {
     case cooking = "Cooking"
     case pet = "Pet"
     case plants = "Plant"
+    case market = "Market"
+    case cleaningProducts = "Cleaning products"
+    case maintenance = "Maintence"
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .general: "Geral"
         case .sweep: "Varrer"
         case .dishes: "Louça"
         case .laundry: "Roupa"
         case .cleaning: "Limpeza"
-        case .dust: "Tirar Pó"
+        case .dust: "Tirar pó"
         case .cooking: "Cozinhar"
         case .pet: "Pet"
         case .plants: "Plantas"
+        case .market: "Mercado"
+        case .cleaningProducts: "Produtos"
+        case .maintenance: "Reparos"
         }
     }
 
-    var assetName: String? {
+    var assetName: String {
         switch self {
         case .sweep: "Sweep"
         case .dishes: "Dishes"
         case .laundry: "Clothing"
-        case .cleaning: "Cleaning"
         case .dust: "Dust"
-        case .cooking: "Cooking"
-        case .pet: "Pet"
         case .plants: "Plants"
+        default: rawValue
         }
     }
 
-    /// Accepts both the stored task key and the catalog name.
     static func matching(_ key: String) -> Self? {
         Self(rawValue: key) ?? allCases.first { $0.assetName == key }
     }
 }
 
-/// Displays a task icon using the key stored in the task record.
 struct TaskIconView: View {
     let key: String
 
     var body: some View {
-        if let choice = TaskIconChoice.matching(key) {
-            if let assetName = choice.assetName {
-                Image(assetName)
-                    .resizable()
-                    .scaledToFit()
-            }
-        } else {
-            Image(key)
-                .resizable()
-                .scaledToFit()
-        }
+        Image(TaskIconChoice.matching(key)?.assetName ?? key)
+            .resizable()
+            .scaledToFit()
     }
 }

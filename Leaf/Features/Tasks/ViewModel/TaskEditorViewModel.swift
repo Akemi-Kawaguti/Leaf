@@ -44,7 +44,14 @@ final class TaskEditorViewModel {
         self.taskID = task?.recordID
 
         title = task?["title"] as? String ?? ""
-        iconKey = task?["iconKey"] as? String ?? ""
+        let storedIconKey = (task?["iconKey"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let storedIconKey, !storedIconKey.isEmpty {
+            iconKey = storedIconKey
+        } else {
+            iconKey = TaskIconChoice.general.rawValue
+        }
         scheduledDate = task?["scheduledDate"] as? Date
 
         let storedDays = task?["repeatDays"] as? [String] ?? []

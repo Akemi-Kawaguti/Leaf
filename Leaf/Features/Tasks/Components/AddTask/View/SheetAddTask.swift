@@ -181,7 +181,7 @@ struct SheetAddTask: View {
             editor.iconKey = choice.rawValue
         } label: {
             VStack(spacing: 5) {
-                Image(choice.assetName ?? "")
+                Image(choice.assetName)
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
