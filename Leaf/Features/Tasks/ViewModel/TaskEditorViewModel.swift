@@ -25,6 +25,8 @@ final class TaskEditorViewModel {
     private(set) var isSaving = false
     /// The error of the last save, if it failed.
     private(set) var saveError: (any Error)?
+    
+    private(set) var createdTask: CKRecord?
 
     private let repository: any TaskRepositoryProtocol
     /// The task being edited, or `nil` when creating a task.
@@ -83,6 +85,7 @@ final class TaskEditorViewModel {
 
         isSaving = true
         saveError = nil
+        createdTask = nil
 
         let draft = ChoreDraft(
             title: TaskTitleValidator.normalized(title),
@@ -95,7 +98,7 @@ final class TaskEditorViewModel {
             if let taskID {
                 try await repository.editTask(id: taskID, using: draft)
             } else {
-                try await repository.createTask(draft)
+                createdTask = try await repository.createTask(draft)
             }
 
             isSaving = false

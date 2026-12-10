@@ -36,6 +36,7 @@ struct SheetAddTask: View {
 
     private let isEditing: Bool
     private let onSaved: () -> Void
+    private let onCreated: (CKRecord) -> Void
     private let onDelete: (() async throws -> Bool)?
 
     private let weekdays = ["S", "T", "Q", "Q", "S", "S", "D"]
@@ -70,6 +71,7 @@ struct SheetAddTask: View {
         repository: any TaskRepositoryProtocol = CloudKitTaskRepository(),
         task: CKRecord? = nil,
         onDelete: (() async throws -> Bool)? = nil,
+        onCreated: @escaping (CKRecord) -> Void = { _ in },
         onSaved: @escaping () -> Void = {}
     ) {
         let model = TaskEditorViewModel(repository: repository, task: task)
@@ -91,6 +93,7 @@ struct SheetAddTask: View {
         self.isEditing = task != nil
         self.onDelete = onDelete
         self.onSaved = onSaved
+        self.onCreated = onCreated
     }
 
     /// Whether the title breaks a rule of ``TaskTitleValidator``.
@@ -165,9 +168,11 @@ struct SheetAddTask: View {
                     onConfirm: saveTask,
                     onClose: { dismiss() },
                     title: isEditing ? "Editar Tarefa" : "Nova Tarefa",
-                    isConfirmDisabled: !canConfirm
+                    isConfirmDisabled: !canConfirm,
+                    isSaving: editor.isSaving
                 )
             }
+            .interactiveDismissDisabled(editor.isSaving)
         }
     }
 
@@ -409,10 +414,14 @@ struct SheetAddTask: View {
         }
 
         Task {
-            if await editor.save() {
-                onSaved()
-                dismiss()
+            guard await editor.save() else { return }
+
+            if let createdTask = editor.createdTask {
+                onCreated(createdTask)
             }
+
+            onSaved()
+            dismiss()
         }
     }
 }
@@ -425,13 +434,19 @@ struct SheetsToolbar: ToolbarContent {
     let onClose: () -> Void
     /// The title of the toolbar.
     let title: String
+<<<<<<< HEAD
     /// Whether the confirm button is disabled.
     var isConfirmDisabled: Bool = false
+=======
+    var isConfirmDisabled = false
+    var isSaving = false
+>>>>>>> dev
 
     /// The close and confirm buttons.
     var body: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(role: .close, action: onClose)
+                .disabled(isSaving)
         }
 
         ToolbarItem(placement: .principal) {
@@ -440,13 +455,20 @@ struct SheetsToolbar: ToolbarContent {
         }
 
         ToolbarItem(placement: .confirmationAction) {
-            Button(role: .confirm) {
-                guard !isConfirmDisabled else { return }
-                onConfirm()
+            if isSaving {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Salvando tarefa")
+            } else {
+                Button(role: .confirm) {
+                    onConfirm()
+                }
+                .buttonStyle(.glassProminent)
+                .tint(Color("AccentColor"))
+                .disabled(isConfirmDisabled)
+                .accessibilityLabel("Salvar tarefa")
             }
-            .buttonStyle(.glassProminent)
-            .tint(Color("AccentColor"))
-            .disabled(isConfirmDisabled)
         }
     }
 }
