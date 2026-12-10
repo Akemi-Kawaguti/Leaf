@@ -8,10 +8,11 @@
 // O que cada teste faz:
 // - cannotSaveWithoutTitle: não permite salvar sem título.
 // - cannotSaveWithBlankTitle: não permite salvar com título só de espaços.
-// - cannotSaveWithoutIcon: não permite salvar sem ícone.
+// - newTaskStartsWithGeneralIcon: uma tarefa nova começa com o ícone Geral e pode ser salva.
+// - cannotSaveWithoutIcon: não permite salvar com a chave de ícone vazia.
 // - canSaveWithTitleAndIcon: permite salvar quando título e ícone estão preenchidos.
-// - titleAboveValidatorLimitShouldNotBeSavable: documenta um problema conhecido. O editor ainda
-//   aceita título acima de 40 caracteres (limite do TaskTitleValidator). Usa withKnownIssue.
+// - titleAboveValidatorLimitIsNotSavable: não permite salvar título acima do limite do TaskTitleValidator.
+// - titleWithBlockedTermIsNotSavable: não permite salvar título com termo bloqueado e informa o motivo.
 // - saveCreatesNewTask: sem tarefa existente, save() cria uma tarefa e apara os espaços dos campos.
 // - saveEditsExistingTask: com tarefa existente, save() edita em vez de criar.
 // - saveFailureKeepsError: se o repositório falhar, save() devolve false e guarda o erro.
@@ -79,18 +80,24 @@ struct TaskEditorViewModelTests {
         #expect(editor.canSave)
     }
 
-    /// Documenta uma inconsistência conhecida: `TaskTitleValidator` limita o título a 40
-    /// caracteres, mas o editor só confere se não está vazio (e a sheet aceita até 50).
-    /// Quando o editor passar a usar o validador, remova o `withKnownIssue`.
-    @Test("Título acima do limite do TaskTitleValidator não deveria poder ser salvo")
-    func titleAboveValidatorLimitShouldNotBeSavable() {
+    @Test("Título acima do limite do TaskTitleValidator não pode ser salvo")
+    func titleAboveValidatorLimitIsNotSavable() {
         let editor = TaskEditorViewModel(repository: FakeTaskRepository())
         editor.title = String(repeating: "A", count: TaskTitleValidator.maxLength + 1)
         editor.iconKey = "Dish"
 
-        withKnownIssue("O editor ainda não aplica o TaskTitleValidator") {
-            #expect(editor.canSave == false)
-        }
+        #expect(editor.canSave == false)
+        #expect(editor.titleIssue == .tooLong(maximum: TaskTitleValidator.maxLength))
+    }
+
+    @Test("Título com termo bloqueado não pode ser salvo")
+    func titleWithBlockedTermIsNotSavable() {
+        let editor = TaskEditorViewModel(repository: FakeTaskRepository())
+        editor.title = "Esconder a droga"
+        editor.iconKey = "Dish"
+
+        #expect(editor.canSave == false)
+        #expect(editor.titleIssue == .blockedTerm)
     }
 
     // MARK: - save

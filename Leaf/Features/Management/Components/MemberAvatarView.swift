@@ -12,6 +12,7 @@ import SwiftUI
 /// In the removal mode a red minus marker appears on the avatar; tapping the
 /// avatar asks to remove that member. Outside the removal mode the avatar is
 /// plain content, not a button, so it keeps its full color instead of looking disabled.
+/// The current user's avatar is the exception: it is a button that edits the profile.
 struct MemberAvatarView: View {
     /// The name shown below the avatar.
     let name: String
@@ -23,6 +24,9 @@ struct MemberAvatarView: View {
     let isRemoving: Bool
     /// Called when the user taps the avatar to remove the member.
     let onRemove: () -> Void
+    /// Called when the user taps the avatar outside the removal mode.
+    /// Pass `nil` for an avatar that is only content. Used to edit "Você".
+    var onSelect: (() -> Void)? = nil
 
     var body: some View {
         if showsRemovalMarker {
@@ -35,6 +39,13 @@ struct MemberAvatarView: View {
             .allowsHitTesting(!isRemoving)
             .accessibilityLabel(name)
             .accessibilityHint("Remover membro")
+        } else if let onSelect {
+            Button(action: onSelect) {
+                content
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+            .accessibilityHint("Editar perfil")
         } else {
             content
                 .accessibilityElement(children: .combine)

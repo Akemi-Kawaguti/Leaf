@@ -58,14 +58,24 @@ final class TaskEditorViewModel {
         repeatDays = Set(storedDays.compactMap(WeekDay.init(rawValue:)))
     }
 
-    /// Whether the title and icon are filled in and no save is in progress.
+    /// The reason why the title can't be saved, or `nil` if it is valid.
+    ///
+    /// See ``TaskTitleValidator`` for the rules.
+    var titleIssue: TextValidationIssue? {
+        TaskTitleValidator.issue(in: title)
+    }
+
+    /// Whether the title is valid, an icon is chosen and no save is in progress.
     var canSave: Bool {
         !isSaving
-            && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && titleIssue == nil
             && !iconKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Creates or updates the task with the current fields, trimmed.
+    /// Creates or updates the task with the current fields.
+    ///
+    /// The title is saved with single spaces between words, without spaces at
+    /// the start and end.
     ///
     /// - Returns: `true` if the task was saved. Otherwise, ``saveError`` describes the failure.
     func save() async -> Bool {
@@ -75,7 +85,7 @@ final class TaskEditorViewModel {
         saveError = nil
 
         let draft = ChoreDraft(
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            title: TaskTitleValidator.normalized(title),
             iconKey: iconKey.trimmingCharacters(in: .whitespacesAndNewlines),
             scheduledDate: scheduledDate,
             repeatDays: repeatDays

@@ -16,7 +16,7 @@ private enum ScheduleMode: Hashable {
 
 /// A sheet that creates a task or edits an existing one.
 ///
-/// The user enters a title of 3 to 50 characters, chooses an icon,
+/// The user enters a title that follows ``TaskTitleValidator``, chooses an icon,
 /// and can schedule the task or select the days on which it repeats.
 /// When editing, the user can also delete the task.
 struct SheetAddTask: View {
@@ -82,12 +82,15 @@ struct SheetAddTask: View {
         self.onSaved = onSaved
     }
 
+    /// Whether the title breaks a rule of ``TaskTitleValidator``.
     private var isTitleInvalid: Bool {
-        let count = editor.title
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .count
+        editor.titleIssue != nil
+    }
 
-        return !(3...50).contains(count)
+    /// The message shown under the title, once the user has typed something.
+    private var titleMessage: String? {
+        guard !editor.title.isEmpty else { return nil }
+        return editor.titleIssue?.message
     }
 
     private var canConfirm: Bool {
@@ -111,6 +114,14 @@ struct SheetAddTask: View {
                     .submitLabel(.done)
                     .accessibilityLabel("Título da tarefa")
                     .listRowBackground(panel)
+                    .onChange(of: editor.title) { _, newValue in
+                        let clean = TaskTitleValidator.sanitize(newValue)
+                        if clean != newValue {
+                            editor.title = clean
+                        }
+                    }
+                } footer: {
+                    titleFooter
                 }
 
                 iconSection
@@ -181,7 +192,7 @@ struct SheetAddTask: View {
             editor.iconKey = choice.rawValue
         } label: {
             VStack(spacing: 5) {
-                Image(choice.assetName)
+                Image(choice.assetName ?? "")
                     .renderingMode(.template)
                     .resizable()
                     .scaledToFit()
@@ -296,6 +307,24 @@ struct SheetAddTask: View {
             .listRowInsets(
                 EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
             )
+    }
+
+    /// The rule that the title breaks, or the character count while it's valid.
+    private var titleFooter: some View {
+        HStack(alignment: .firstTextBaseline) {
+            if let titleMessage {
+                Text(titleMessage)
+                    .foregroundStyle(.red)
+            }
+
+            Spacer(minLength: 8)
+
+            Text("\(editor.title.count)/\(TaskTitleValidator.maxLength)")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .font(.footnote)
+        .accessibilityElement(children: .combine)
     }
 
     private func errorRow(_ message: String) -> some View {

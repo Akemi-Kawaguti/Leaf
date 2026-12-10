@@ -42,9 +42,16 @@ struct CreateProfileView: View {
         self.onAddMembers = onAddMembers
     }
 
-    /// The typed name without surrounding whitespace. The button is disabled while it is empty.
+    /// The name to save: trimmed, with single spaces between words.
     private var trimmedName: String {
-        name.trimmingCharacters(in: .whitespacesAndNewlines)
+        ResidentNameValidator.normalized(name)
+    }
+
+    /// The reason why the name can't be saved, or `nil` if it is valid.
+    ///
+    /// The continue button is disabled while there is an issue. See ``ResidentNameValidator``.
+    private var nameIssue: TextValidationIssue? {
+        ResidentNameValidator.issue(in: name)
     }
 
     var body: some View {
@@ -101,6 +108,28 @@ struct CreateProfileView: View {
                         .frame(height: 52)
                         .background(Color("BgLabel"))
                         .clipShape(RoundedRectangle(cornerRadius: 20))
+                        .onChange(of: name) { _, newValue in
+                            let clean = ResidentNameValidator.sanitize(newValue)
+                            if clean != newValue {
+                                name = clean
+                            }
+                        }
+
+                        HStack(alignment: .firstTextBaseline) {
+                            if !name.isEmpty, let nameIssue {
+                                Text(nameIssue.message)
+                                    .foregroundStyle(.red)
+                            }
+
+                            Spacer(minLength: 8)
+
+                            Text("\(name.count)/\(ResidentNameValidator.maxLength)")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .font(.custom("RedondPro-Regular", size: 13))
+                        .padding(.horizontal, 4)
+                        .accessibilityElement(children: .combine)
                     }
                     .padding(.top, 12)
                     .padding(.bottom, 20)
@@ -114,8 +143,8 @@ struct CreateProfileView: View {
             ) {
                 saveProfileAndContinue()
             }
-            .disabled(trimmedName.isEmpty)
-            .opacity(trimmedName.isEmpty ? 0.5 : 1.0)
+            .disabled(nameIssue != nil)
+            .opacity(nameIssue != nil ? 0.5 : 1.0)
             .frame(maxWidth: .infinity)
             .padding(.top, 12)
             .background(Color("appBg"))
@@ -156,8 +185,10 @@ struct CreateProfileView: View {
     }
 
     /// Saves the profile and calls ``onAddMembers``.
+    ///
+    /// Does nothing while the name breaks a rule of ``ResidentNameValidator``.
     private func saveProfileAndContinue() {
-        guard !trimmedName.isEmpty else { return }
+        guard nameIssue == nil else { return }
 
         savedName = trimmedName
         savedAvatar = selectedFace.rawValue
