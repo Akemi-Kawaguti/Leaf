@@ -434,13 +434,9 @@ struct SheetsToolbar: ToolbarContent {
     let onClose: () -> Void
     /// The title of the toolbar.
     let title: String
-<<<<<<< HEAD
     /// Whether the confirm button is disabled.
     var isConfirmDisabled: Bool = false
-=======
-    var isConfirmDisabled = false
     var isSaving = false
->>>>>>> dev
 
     /// The close and confirm buttons.
     var body: some ToolbarContent {
