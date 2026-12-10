@@ -35,7 +35,7 @@ struct HouseholdTasksScreen: View {
     init(mode: HouseholdTasksMode) {
         self.mode = mode
     }
-    
+
     private let repository = CloudKitTaskRepository()
     private let householdRepository = CloudKitHouseholdRepository()
 
@@ -47,7 +47,7 @@ struct HouseholdTasksScreen: View {
         ZStack {
             Color.appBg
                 .ignoresSafeArea()
-            
+
             Group {
                 if let session {
                     TaskListContent(session: session, repository: repository, mode: mode)
@@ -170,7 +170,7 @@ private struct TaskListContent: View {
             return model.visibleCompletedTasks
         }
     }
-    
+
     /// "Tarefas de hoje" for today, and "Tarefas do dia" for any other day.
     private var homeSectionTitle: String {
         var calendar = Calendar(identifier: .gregorian)
@@ -180,7 +180,39 @@ private struct TaskListContent: View {
             ? "Tarefas de hoje"
             : "Tarefas do dia"
     }
-    
+
+    private var emptyTitle: String {
+        if mode == .home {
+            return "Nenhuma tarefa prevista"
+        }
+
+        if let selectedResident = model.selectedResident {
+            let isCurrentResident = selectedResident.accountRecordName == session.accountID.recordName
+            let targetName = isCurrentResident ? "você" : selectedResident.name
+            return selectedSection == .toDo
+                ? "Nenhuma tarefa a fazer para \(targetName)"
+                : "Nenhuma tarefa concluída por \(targetName)"
+        }
+
+        return selectedSection == .toDo
+            ? "Nenhuma tarefa a fazer"
+            : "Nenhuma tarefa concluída"
+    }
+
+    private var emptyMessage: String {
+        if mode == .home {
+            return "Não há tarefas pendentes neste dia para ver por aqui."
+        }
+
+        if model.selectedResident != nil {
+            return "Toque novamente no avatar para limpar o filtro ou mude de aba."
+        }
+
+        return selectedSection == .toDo
+            ? "Adicione uma nova tarefa primeiro para organizar a casa."
+            : "As tarefas concluídas aparecerão aqui assim que forem finalizadas."
+    }
+
     /// Restarts the task load when the selected day or the refresh revision changes.
     private struct TaskLoadID: Hashable {
         let day: Date?
@@ -199,7 +231,7 @@ private struct TaskListContent: View {
             ZStack {
                 Color.appBg
                     .ignoresSafeArea()
-                
+
                 VStack(spacing: 16) {
                     if mode == .home {
                         VStack(alignment: .leading, spacing: 16) {
@@ -246,15 +278,34 @@ private struct TaskListContent: View {
                         ProgressView()
                     } else if records.isEmpty && model.loadError == nil
                                 && model.failureCount == 0 {
-                        if mode == .home {
-                            Text("Nenhuma tarefa a fazer neste dia.")
+                        VStack(spacing: 10) {
+                            Image(systemName: "app.slash")
+                                .font(.system(size: 48, weight: .semibold))
                                 .foregroundStyle(.secondary)
-                        } else {
-                            Text(selectedSection == .toDo
-                                 ? "Nenhuma tarefa a fazer."
-                                 : "Nenhuma tarefa concluída.")
+                                .accessibilityHidden(true)
+
+                            Text(emptyTitle)
+                                .font(.custom("Grandstander-Bold", size: 20))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
+
+                            Text(emptyMessage)
+                                .font(.system(size: 15))
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 270)
+
+                            if mode == .tasks && selectedSection == .toDo {
+                                Button("Adicionar tarefa") {
+                                    showAddTask = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .padding(.top, 6)
+                            }
                         }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                        .padding(.horizontal, 24)
                     }
 
                     ScrollView(showsIndicators: false) {
@@ -495,4 +546,35 @@ private struct TaskListContent: View {
 
 #Preview {
     TaskView()
+}
+
+#Preview("Empty State - Tasks") {
+    ZStack {
+        Color.appBg
+            .ignoresSafeArea()
+
+        VStack(spacing: 10) {
+            Image(systemName: "app.slash")
+                .font(.system(size: 48, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            Text("Nenhuma tarefa a fazer")
+                .font(.custom("Grandstander-Bold", size: 20))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+
+            Text("Adicione uma nova tarefa primeiro para organizar a casa.")
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 270)
+
+            Button("Adicionar tarefa") {}
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 6)
+        }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 24)
+    }
 }

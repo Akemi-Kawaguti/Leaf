@@ -19,3 +19,30 @@ struct HomeView: View {
 #Preview {
     HomeView()
 }
+
+#Preview("Empty State - Home") {
+    ZStack {
+        Color.appBg
+            .ignoresSafeArea()
+
+        VStack(spacing: 10) {
+            Image(systemName: "app.slash")
+                .font(.system(size: 48, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            Text("Nenhuma tarefa prevista")
+                .font(.custom("Grandstander-Bold", size: 20))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+
+            Text("Não há tarefas pendentes neste dia para ver por aqui.")
+                .font(.system(size: 15))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 270)
+        }
+        .padding(.vertical, 24)
+        .padding(.horizontal, 24)
+    }
+}
