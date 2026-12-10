@@ -46,12 +46,28 @@ struct TaskEditorViewModelTests {
         #expect(editor.canSave == false)
     }
 
-    @Test("Não salva sem ícone")
+    @Test("Uma tarefa nova começa com Geral selecionado e pode ser salva")
+    func newTaskStartsWithGeneralIcon() async {
+        let repository = FakeTaskRepository()
+        let editor = TaskEditorViewModel(repository: repository)
+        editor.title = "Organizar a casa"
+
+        #expect(TaskIconChoice.allCases.first == .general)
+        #expect(editor.iconKey == "House")
+
+        let saved = await editor.save()
+
+        #expect(saved)
+        #expect(repository.createdDrafts.first?.iconKey == "House")
+    }
+
+    @Test("Uma chave de ícone vazia impede o salvamento")
     func cannotSaveWithoutIcon() {
         let editor = TaskEditorViewModel(repository: FakeTaskRepository())
-        editor.title = "Lavar a louça"
+        editor.title = "Organizar a casa"
+        editor.iconKey = ""
 
-        #expect(editor.canSave == false)
+        #expect(!editor.canSave)
     }
 
     @Test("Salva com título e ícone preenchidos")
