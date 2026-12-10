@@ -149,4 +149,6 @@ protocol TaskRepositoryProtocol {
     func registerHouseholdSubscriptions() async throws
     
     func householdContext() async throws -> HouseholdContext
+    
+    func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport
 }

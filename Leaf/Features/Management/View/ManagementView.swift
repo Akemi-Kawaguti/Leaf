@@ -10,6 +10,8 @@ import CloudKit
 
 /// "Gestão" tab. Loads the household session, then shows members and reports.
 struct ManagementView: View {
+    
+    let isSelected: Bool
 
     /// Where loading the household session stands.
     @State private var state: ManagementSessionState = .loading
@@ -22,7 +24,8 @@ struct ManagementView: View {
                 .navigationTitle("Gestão")
                 .toolbarTitleDisplayMode(.inlineLarge)
         }
-        .task {
+        .task(id: isSelected) {
+            guard isSelected else { return }
             await loadSession()
         }
     }
@@ -32,9 +35,12 @@ struct ManagementView: View {
         switch state {
         case .loading:
             ProgressView()
+                .accessibilityLabel("Carregando gestão")
+                .padding(.top, 24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
         case .ready(let session):
-            ManagementContentView(session: session)
+            ManagementContentView(session: session, isSelected: isSelected)
 
         case .incomplete:
             message(
@@ -82,6 +88,7 @@ struct ManagementView: View {
 private struct ManagementContentView: View {
 
     let session: ManagementSession
+    let isSelected: Bool
 
     /// The household members and the removal mode.
     @State private var members: MembersViewModel
@@ -92,12 +99,14 @@ private struct ManagementContentView: View {
     /// The invitation of new members.
     @State private var invitation: AddMembersViewModel
     @State private var showsRemovalError = false
+    @State private var refreshID = UUID()
 
     /// Creates the screen for a loaded session.
-    init(session: ManagementSession) {
+    init(session: ManagementSession, isSelected: Bool) {
         let taskRepository = CloudKitTaskRepository()
 
         self.session = session
+        self.isSelected = isSelected
         _members = State(initialValue: MembersViewModel(session: session))
         _report = State(
             initialValue: ManagementReportViewModel(
@@ -132,22 +141,18 @@ private struct ManagementContentView: View {
         .refreshable {
             await reloadAll()
         }
-        .task {
+        .task(id: isSelected ? refreshID : nil) {
+            guard isSelected else { return }
             await reloadAll()
         }
         .onReceive(
             NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
         ) { _ in
-            Task { await reloadAll() }
+            guard isSelected else { return }
+            refreshID = UUID()
         }
         .onChange(of: members.members) { _, newMembers in
             report.updateResidents(newMembers)
-        }
-        .onChange(of: report.dailyProgress.map(\.day)) {
-            chart.update(with: report.dailyProgress)
-        }
-        .onChange(of: report.dailyProgress.map(\.progress.completed)) {
-            chart.update(with: report.dailyProgress)
         }
         .onChange(of: members.removalError == nil) { _, noError in
             showsRemovalError = !noError
@@ -203,36 +208,54 @@ private struct ManagementContentView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Relatórios")
                     .font(AppFont.title2Emphasized)
+
                 Text("Acompanhe o andamento das tarefas na residência.")
                     .font(AppFont.subheadline)
                     .foregroundStyle(.secondary)
             }
-            
+
             if let error = report.loadError {
                 Text("Não foi possível atualizar o relatório: \(error.leafMessage)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
 
-            WeeklyTasksCard(chart: chart, color: Color(session.currentResident.color))
+            if report.report != nil {
+                WeeklyTasksCard(
+                    chart: chart,
+                    color: Color(session.currentResident.color)
+                )
 
-            MemberProgressCard(
-                progress: report.residentProgress,
-                currentResidentID: session.currentResident.id
-            )
+                MemberProgressCard(
+                    progress: report.residentProgress,
+                    currentResidentID: session.currentResident.id
+                )
+            } else if report.loadError == nil {
+                ProgressView()
+                    .accessibilityLabel("Carregando relatório")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
         }
     }
 
-    // MARK: - Loading
 
-    /// Reloads the members, then the report.
+    @MainActor
     private func reloadAll() async {
-        await members.load()
+        async let membersLoad: Void = members.load()
+        async let reportLoad: Void = report.loadWeek(containing: .now)
+
+        _ = await (membersLoad, reportLoad)
+
+        guard !Task.isCancelled else { return }
+
         report.updateResidents(members.members)
-        await report.reload()
+
+        if report.loadError == nil {
+            chart.update(with: report.dailyProgress)
+        }
     }
 
-    // MARK: - Bindings
 
     private var memberAlertTitle: String {
         guard let member = members.memberPendingRemoval else { return "Remover membro?" }

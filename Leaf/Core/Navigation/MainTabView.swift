@@ -32,7 +32,7 @@ struct MainTabView: View {
             }
             
             Tab("Gestão", systemImage: "gear", value: .management) {
-                ManagementView()
+                ManagementView(isSelected: selectedTab == .management)
             }
         }
     }
