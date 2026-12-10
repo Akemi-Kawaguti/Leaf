@@ -5,13 +5,18 @@
 //  Created by João Cláudio dos Santos Souza on 07/12/26.
 //
 
+import CloudKit
 import SwiftUI
+
+extension EnvironmentValues {
+    @Entry var leafHousehold: HouseholdSetupResult? = nil
+}
 
 struct AppRootView: View {
     
     @State private var inbox = HouseholdInvitationInbox.shared
     @State private var selectedTab: MainTab = .home
-    @State private var showsMain = false
+    @State private var household: HouseholdSetupResult?
     @State private var flowID = UUID()
     
     @State private var invitationError: String?
@@ -19,6 +24,10 @@ struct AppRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     
     private let repository = CloudKitTaskRepository()
+    
+    private var showsMain: Bool {
+        household != nil
+    }
     
     private struct AcceptanceID: Hashable {
         let invitationID: UUID?
@@ -50,12 +59,13 @@ struct AppRootView: View {
                 } else {
                     ProgressView("Aceitando convite…")
                 }
-            } else if showsMain {
+            } else if let household {
                 MainTabView(selectedTab: $selectedTab)
+                    .environment(\.leafHousehold, household)
             } else {
-                OnboardingFlowView { tab in
+                OnboardingFlowView { tab, result in
                     selectedTab = tab
-                    showsMain = true
+                    household = result
                 }
                 .id(flowID)
             }
@@ -77,9 +87,11 @@ struct AppRootView: View {
                 TaskNotificationService.shared.refreshInBackground()
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .householdWasDeleted)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .CKAccountChanged)) { _ in
+            retryID = UUID()
+            invitationError = nil
             selectedTab = .home
-            showsMain = false
+            household = nil
             flowID = UUID()
         }
     }
@@ -94,7 +106,7 @@ struct AppRootView: View {
             
             guard inbox.pending?.id == invitation.id else { return }
             
-            showsMain = false
+            household = nil
             flowID = UUID()
             inbox.clear(id: invitation.id)
             

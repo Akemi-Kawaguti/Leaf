@@ -41,6 +41,12 @@ final class TaskViewModel {
     private let timeZone: TimeZone
     private let showsAllTasks: Bool
     private var latestLoadID: UUID?
+    private let pendingOnly: Bool
+    private var recentDays: [(day: Date, tasks: [CKRecord])] = []
+
+    func invalidateDayCache() {
+        recentDays.removeAll()
+    }
     
     /// Creates a view model for a household.
     ///
@@ -54,13 +60,15 @@ final class TaskViewModel {
         currentAccountID: CKRecord.ID,
         timeZone: TimeZone,
         selectedDay: Date = .now,
-        showsAllTasks: Bool = false
+        showsAllTasks: Bool = false,
+        pendingOnly: Bool = false
     ) {
         self.repository = repository
         self.currentAccountID = currentAccountID
         self.timeZone = timeZone
         self.selectedDay = selectedDay
         self.showsAllTasks = showsAllTasks
+        self.pendingOnly = pendingOnly
     }
     
     /// The pending tasks, filtered by ``selectedResident``.
@@ -96,13 +104,14 @@ final class TaskViewModel {
     func selectDay(_ day: Date) async {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        
+
         if !calendar.isDate(day, inSameDayAs: selectedDay) {
-            pendingTasks = []
+            let key = calendar.startOfDay(for: day)
+            pendingTasks = recentDays.first { $0.day == key }?.tasks ?? []
             completedTasks = []
             failureCount = 0
         }
-        
+
         selectedDay = day
         await reload()
     }
@@ -145,10 +154,16 @@ final class TaskViewModel {
                 guard latestLoadID == loadID else { return }
                 try Task.checkCancellation()
 
-                let completed = try await repository.listCompletedTasks(
-                    for: day,
-                    timeZone: timeZone
-                )
+                let completed: (tasks: [CKRecord], failureCount: Int)
+
+                if pendingOnly {
+                    completed = ([], 0)
+                } else {
+                    completed = try await repository.listCompletedTasks(
+                        for: day,
+                        timeZone: timeZone
+                    )
+                }
 
                 result = (
                     pending: pending.tasks,
@@ -160,11 +175,37 @@ final class TaskViewModel {
             guard latestLoadID == loadID else { return }
             try Task.checkCancellation()
 
+            if pendingOnly {
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = timeZone
+                let key = calendar.startOfDay(for: day)
+
+                recentDays.removeAll { $0.day == key }
+
+                if result.failureCount == 0 {
+                    recentDays.append((key, result.pending))
+
+                    if recentDays.count > 7 {
+                        recentDays.removeFirst()
+                    }
+                }
+            }
+
             pendingTasks = result.pending
             completedTasks = result.completed
             failureCount = result.failureCount
         } catch {
             guard latestLoadID == loadID, !Task.isCancelled else { return }
+
+            invalidateDayCache()
+
+            if let cloud = error as? CKError,
+               [.permissionFailure, .notAuthenticated, .zoneNotFound, .userDeletedZone]
+                .contains(cloud.code) {
+                pendingTasks = []
+                completedTasks = []
+            }
+
             loadError = error
         }
     }
@@ -194,6 +235,8 @@ final class TaskViewModel {
             busyTaskIDs.remove(task.recordID)
             return false
         }
+        
+        invalidateDayCache()
         
         await reload()
         busyTaskIDs.remove(task.recordID)
@@ -234,6 +277,8 @@ final class TaskViewModel {
             mutationError = error
             throw error
         }
+        
+        invalidateDayCache()
 
         await reload()
         return true

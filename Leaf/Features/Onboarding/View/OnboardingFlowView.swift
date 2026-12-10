@@ -19,7 +19,7 @@ private enum OnboardingEntry {
 }
 
 struct OnboardingFlowView: View {
-    let onFinish: (MainTab) -> Void
+    let onFinish: (MainTab, HouseholdSetupResult) -> Void
     
     @State private var entry: OnboardingEntry = .loading
     @State private var path: [OnboardingRoute] = []
@@ -79,7 +79,7 @@ struct OnboardingFlowView: View {
                                                 == .orderedAscending
                                             }
                                     },
-                                    onFinish: { onFinish(.tasks) }
+                                    onFinish: { onFinish(.tasks, result) }
                                 )
                             }
                         }
@@ -199,12 +199,24 @@ struct OnboardingFlowView: View {
                 return
             }
             
-            let household = try await households.fetchHousehold(in: context)
-            let resident = try await residents.fetchCurrentResident(in: context)
+            async let houseRead = households.fetchHousehold(in: context)
+            async let residentRead = residents.fetchCurrentResident(in: context)
+
+            let (household, resident) = try await (houseRead, residentRead)
             try Task.checkCancellation()
             
             if let household, let resident, resident.householdID == household.id {
-                onFinish(.home)
+                onFinish(
+                    .home,
+                    HouseholdSetupResult(
+                        role: context.database.databaseScope == .private
+                            ? .owner
+                            : .participant,
+                        context: context,
+                        household: household,
+                        resident: resident
+                    )
+                )
                 return
             }
             
@@ -303,7 +315,7 @@ struct OnboardingFlowView: View {
                     )
                     path.append(.addMembers)
                 } else {
-                    onFinish(.tasks)
+                    onFinish(.tasks, result)
                 }
                 
             case .waitingForOwner:

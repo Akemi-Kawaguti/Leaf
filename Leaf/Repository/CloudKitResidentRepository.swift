@@ -81,7 +81,13 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
                 let savedRecord = try await context.database.save(newRecord)
                 return try Self.makeResidentProfile(from: savedRecord)
             } catch let ckError as CKError where ckError.code == .serverRecordChanged {
-                let winnerRecord = try await context.database.record(for: targetID)
+                let winnerRecord: CKRecord
+
+                if let server = ckError.serverRecord, server.recordID == targetID {
+                    winnerRecord = server
+                } else {
+                    winnerRecord = try await context.database.record(for: targetID)
+                }
                 return try Self.makeResidentProfile(from: winnerRecord)
             }
         }
@@ -172,11 +178,19 @@ struct CloudKitResidentRepository: ResidentRepositoryProtocol {
                     recordType: "Resident",
                     predicate: predicate
                 )
+                
+                let keys = [
+                    "name",
+                    "avatar",
+                    "color",
+                    "household",
+                    "accountRecordName"
+                ]
 
                 rawResults = try await context.database.records(
                     matching: query,
                     inZoneWith: context.zoneID,
-                    desiredKeys: nil,
+                    desiredKeys: keys,
                     resultsLimit: pageLimit
                 )
             }

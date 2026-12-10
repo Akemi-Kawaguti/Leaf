@@ -27,6 +27,9 @@ enum HouseholdTasksMode {
 /// a button to try again. It also retries when
 /// ``Foundation/Notification/Name/householdDatabaseDidChange`` is posted.
 struct HouseholdTasksScreen: View {
+    
+    @Environment(\.leafHousehold) private var leafHousehold
+    
     /// How the tasks are presented.
     let mode: HouseholdTasksMode
 
@@ -49,7 +52,7 @@ struct HouseholdTasksScreen: View {
 
             Group {
                 if let session {
-                    TaskListContent(session: session, repository: repository, mode: mode)
+                    TaskListContent(session: session,repository: CloudKitTaskRepository(readContext: session.context),mode: mode)
                 } else if let setupError {
                     ContentUnavailableView {
                         Label("Tarefas indisponíveis", systemImage: "exclamationmark.circle")
@@ -83,6 +86,16 @@ struct HouseholdTasksScreen: View {
         setupError = nil
 
         do {
+            if let result = leafHousehold {
+                session = TaskListSession(
+                    context: result.context,
+                    householdID: result.household.id,
+                    accountID: try await CKContainer.default().userRecordID(),
+                    timeZone: try result.household.timeZone
+                )
+                return
+            }
+            
             let context = try await repository.householdContext()
 
             guard let household = try await householdRepository.fetchHousehold(
@@ -144,7 +157,9 @@ private struct TaskListContent: View {
         _model = State(initialValue: TaskViewModel(
             repository: repository,
             currentAccountID: session.accountID,
-            timeZone: session.timeZone
+            timeZone: session.timeZone,
+            showsAllTasks: mode == .tasks,
+            pendingOnly: mode == .home
         ))
     }
 
@@ -258,6 +273,7 @@ private struct TaskListContent: View {
                             .foregroundStyle(.secondary)
 
                         Button("Tentar novamente") {
+                            model.invalidateDayCache()
                             refreshID = UUID()
                         }
                     }
@@ -343,6 +359,7 @@ private struct TaskListContent: View {
                 .sheet(isPresented: $showAddTask) {
                     SheetAddTask(repository: repository) {
                         showAddTask = false
+                        model.invalidateDayCache()
                         refreshID = UUID()
                     }
                     .environment(\.timeZone, session.timeZone)
@@ -366,6 +383,7 @@ private struct TaskListContent: View {
         .onReceive(
             NotificationCenter.default.publisher(for: .householdDatabaseDidChange)
         ) { _ in
+            model.invalidateDayCache()
             refreshID = UUID()
         }
         .task(id: taskLoadID) {
@@ -448,6 +466,7 @@ private struct TaskListContent: View {
                 onSaved: {
                     showEditTask = false
                     selectedCard = nil
+                    model.invalidateDayCache()
                     refreshID = UUID()
                 },
                 onDelete: {
@@ -487,11 +506,22 @@ private struct TaskListContent: View {
 
         var householdDateStyle = dateStyle
         householdDateStyle.timeZone = session.timeZone
+        
+        let dateLabel: String
+
+        if mode == .home {
+            dateLabel = model.selectedDay.formatted(householdDateStyle)
+        } else if let scheduledDate = record["scheduledDate"] as? Date {
+            dateLabel = scheduledDate.formatted(householdDateStyle)
+        } else {
+            let repeatDays = record["repeatDays"] as? [String] ?? []
+            dateLabel = repeatDays.isEmpty ? "Sem agendamento" : "Semanal"
+        }
 
         return TaskCardData(
                     id: record.recordID,
                     title: record["title"] as? String ?? "Tarefa",
-                    date: model.selectedDay.formatted(householdDateStyle),
+                    date: dateLabel,
                     icon: record["iconKey"] as? String ?? TaskIconChoice.general.rawValue,
                     memberName: resident?.name ?? "Morador",
                     memberAvatar: resident?.avatar ?? "Avatar1",
