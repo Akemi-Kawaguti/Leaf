@@ -43,6 +43,41 @@ final class TaskViewModel {
     private var latestLoadID: UUID?
     private let pendingOnly: Bool
     private var recentDays: [(day: Date, tasks: [CKRecord])] = []
+    private var recentCreations: [(record: CKRecord, savedAt: Date)] = []
+
+    func didCreateTask(_ record: CKRecord) {
+        guard showsAllTasks else { return }
+
+        invalidateDayCache()
+
+        let id = record.recordID
+        recentCreations.removeAll { $0.record.recordID == id }
+        recentCreations.insert((record: record, savedAt: .now), at: 0)
+
+        pendingTasks.removeAll { $0.recordID == id }
+        pendingTasks.insert(record, at: 0)
+    }
+    
+    private func pendingAfterReload(
+        _ pending: [CKRecord],
+        completed: [CKRecord]
+    ) -> [CKRecord] {
+        guard showsAllTasks, !recentCreations.isEmpty else {
+            return pending
+        }
+
+        let returnedIDs = Set(pending.map(\.recordID))
+            .union(completed.map(\.recordID))
+
+        let cutoff = Date.now.addingTimeInterval(-60)
+
+        recentCreations.removeAll { creation in
+            returnedIDs.contains(creation.record.recordID)
+                || creation.savedAt < cutoff
+        }
+
+        return recentCreations.map(\.record) + pending
+    }
 
     func invalidateDayCache() {
         recentDays.removeAll()
@@ -191,7 +226,10 @@ final class TaskViewModel {
                 }
             }
 
-            pendingTasks = result.pending
+            pendingTasks = pendingAfterReload(
+                result.pending,
+                completed: result.completed
+            )
             completedTasks = result.completed
             failureCount = result.failureCount
         } catch {
@@ -204,6 +242,7 @@ final class TaskViewModel {
                 .contains(cloud.code) {
                 pendingTasks = []
                 completedTasks = []
+                recentCreations.removeAll()
             }
 
             loadError = error
@@ -235,6 +274,8 @@ final class TaskViewModel {
             busyTaskIDs.remove(task.recordID)
             return false
         }
+        
+        recentCreations.removeAll { $0.record.recordID == task.recordID }
         
         invalidateDayCache()
         
@@ -270,6 +311,7 @@ final class TaskViewModel {
 
         do {
             let deletedID = try await repository.deleteTask(id: task.recordID)
+            recentCreations.removeAll { $0.record.recordID == deletedID }
 
             pendingTasks.removeAll { $0.recordID == deletedID }
             completedTasks.removeAll { $0.recordID == deletedID }

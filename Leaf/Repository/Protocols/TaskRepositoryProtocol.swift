@@ -18,7 +18,8 @@ protocol TaskRepositoryProtocol {
     /// - Parameter draft: The title, icon, repeat days and schedule for the new task.
     /// - Throws: `CloudKitError.cannotFindHousehold` if the user has no household,
     ///   or a CloudKit error if the household lookup or save fails.
-    func createTask(_ draft: ChoreDraft) async throws
+    @discardableResult
+    func createTask(_ draft: ChoreDraft) async throws -> CKRecord
     
     /// Creates a household for the current user if they do not already own one.
     ///

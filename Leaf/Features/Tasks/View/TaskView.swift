@@ -288,8 +288,11 @@ private struct TaskListContent: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    if model.isLoading && records.isEmpty {
+                    if model.isLoading {
                         ProgressView()
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Atualizando tarefas")
                     } else if records.isEmpty && model.loadError == nil
                                 && model.failureCount == 0 {
                         VStack(spacing: 10) {
@@ -357,11 +360,20 @@ private struct TaskListContent: View {
                     }
                 }
                 .sheet(isPresented: $showAddTask) {
-                    SheetAddTask(repository: repository) {
-                        showAddTask = false
-                        model.invalidateDayCache()
-                        refreshID = UUID()
-                    }
+                    SheetAddTask(
+                        repository: repository,
+                        onCreated: { record in
+                            selectedSection = .toDo
+
+                            if let selected = model.selectedResident,
+                               selected.accountRecordName != session.accountID.recordName {
+                                model.selectedResident = nil
+                            }
+
+                            model.didCreateTask(record)
+                            refreshID = UUID()
+                        }
+                    )
                     .environment(\.timeZone, session.timeZone)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
