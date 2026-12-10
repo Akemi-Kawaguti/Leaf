@@ -144,6 +144,193 @@ struct CloudKitTaskRepository: TaskRepositoryProtocol {
         return (tasks: result.records, failureCount: result.failureCount)
     }
     
+    func weeklyReport(containing selectedDay: Date, timeZone: TimeZone, currentAccountID: CKRecord.ID) async throws -> HouseholdWeeklyReport {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = timeZone
+
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: selectedDay) else {
+            throw CloudKitError.invalidDayInterval
+        }
+
+        let household = try await resolveHousehold()
+
+        async let taskFetch = fetchRecords(
+            matching: CKQuery(
+                recordType: "Task",
+                predicate: NSPredicate(value: true)
+            ),
+            in: household.zoneID,
+            database: household.database,
+            desiredKeys: ["scheduledDate", "repeatDays"]
+        )
+
+        async let completionFetch = fetchRecords(
+            matching: CKQuery(
+                recordType: "Completion",
+                predicate: NSPredicate(
+                    format: "occurrenceDate >= %@ AND occurrenceDate < %@",
+                    week.start as NSDate,
+                    week.end as NSDate
+                )
+            ),
+            in: household.zoneID,
+            database: household.database,
+            desiredKeys: ["chore", "occurrenceDate"]
+        )
+
+        let (tasks, completions) = try await (taskFetch, completionFetch)
+        try Task.checkCancellation()
+
+        let unscheduledIDs = Set(
+            tasks.records.filter { isUnscheduled($0) }.map(\.recordID)
+        )
+
+        let history = try await unscheduledCompletionHistory(
+            for: Array(unscheduledIDs),
+            before: week.end,
+            in: household.zoneID,
+            database: household.database
+        )
+
+        var failureCount = tasks.failureCount
+            + completions.failureCount
+            + history.failureCount
+
+        var completedByDay: [Date: Set<CKRecord.ID>] = [:]
+
+        for completion in completions.records {
+            guard let reference = completion["chore"] as? CKRecord.Reference,
+                  let occurrence = completion["occurrenceDate"] as? Date else {
+                failureCount += 1
+                continue
+            }
+
+            let day = calendar.startOfDay(for: occurrence)
+            completedByDay[day, default: []].insert(reference.recordID)
+        }
+
+        var days: [DailyTaskProgress] = []
+        var byAccountName: [String: TaskProgress] = [:]
+        var countedUnscheduled = Set<CKRecord.ID>()
+        var countedUnscheduledCompletions = Set<CKRecord.ID>()
+
+        for offset in 0..<7 {
+            try Task.checkCancellation()
+
+            guard let day = calendar.date(byAdding: .day, value: offset, to: week.start),
+                  let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else {
+                throw CloudKitError.invalidDayInterval
+            }
+
+            let completedIDs = completedByDay[day] ?? []
+            var daily = TaskProgress()
+
+            for task in tasks.records {
+                let id = task.recordID
+                let completed = completedIDs.contains(id)
+                let unscheduled = unscheduledIDs.contains(id)
+
+                // Uma conclusão feita fora do dia previsto também conta no relatório.
+                if !completed {
+                    guard occurs(task, on: day, timeZone: timeZone) else { continue }
+
+                    if unscheduled {
+                        guard !history.uncertainIDs.contains(id) else { continue }
+
+                        if let completedAt = history.firstCompletion[id],
+                           completedAt < nextDay {
+                            continue
+                        }
+                    } else if completions.failureCount > 0 {
+                        // Uma página parcial pode ter omitido a conclusão da tarefa.
+                        continue
+                    }
+                }
+
+                daily.total += 1
+                if completed {
+                    daily.completed += 1
+                }
+
+                guard let account = HouseholdTaskIdentity.authorAccountName(
+                    of: task,
+                    currentAccountID: currentAccountID
+                ) else {
+                    failureCount += 1
+                    continue
+                }
+
+                if !unscheduled || countedUnscheduled.insert(id).inserted {
+                    byAccountName[account, default: TaskProgress()].total += 1
+                }
+
+                if completed {
+                    if !unscheduled || countedUnscheduledCompletions.insert(id).inserted {
+                        byAccountName[account, default: TaskProgress()].completed += 1
+                    }
+                }
+            }
+
+            days.append(DailyTaskProgress(day: day, progress: daily))
+        }
+
+        return HouseholdWeeklyReport(
+            days: days,
+            byAccountName: byAccountName,
+            failureCount: failureCount
+        )
+    }
+
+    private func unscheduledCompletionHistory(for taskIDs: [CKRecord.ID], before cutoff: Date, in zoneID: CKRecordZone.ID, database: CKDatabase) async throws -> (firstCompletion: [CKRecord.ID: Date], uncertainIDs: Set<CKRecord.ID>, failureCount: Int) {
+        var firstCompletion: [CKRecord.ID: Date] = [:]
+        var uncertainIDs = Set<CKRecord.ID>()
+        var failureCount = 0
+
+        for start in stride(from: 0, to: taskIDs.count, by: 50) {
+            try Task.checkCancellation()
+
+            let end = min(start + 50, taskIDs.count)
+            let batch = taskIDs[start..<end]
+            let references = batch.map {
+                CKRecord.Reference(recordID: $0, action: .none)
+            }
+
+            let result = try await fetchRecords(
+                matching: CKQuery(
+                    recordType: "Completion",
+                    predicate: NSPredicate(
+                        format: "chore IN %@ AND completedAt < %@",
+                        references as NSArray,
+                        cutoff as NSDate
+                    )
+                ),
+                in: zoneID,
+                database: database,
+                desiredKeys: ["chore", "completedAt"]
+            )
+
+            failureCount += result.failureCount
+
+            if result.failureCount > 0 {
+                uncertainIDs.formUnion(batch)
+            }
+
+            for completion in result.records {
+                guard let reference = completion["chore"] as? CKRecord.Reference,
+                      let date = completion["completedAt"] as? Date else {
+                    failureCount += 1
+                    uncertainIDs.formUnion(batch)
+                    continue
+                }
+
+                let id = reference.recordID
+                firstCompletion[id] = min(firstCompletion[id] ?? date, date)
+            }
+        }
+
+        return (firstCompletion, uncertainIDs, failureCount)
+    }
+    
     func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int) {
         let household = try await resolveHousehold()
 
