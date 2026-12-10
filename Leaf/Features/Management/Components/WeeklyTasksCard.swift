@@ -131,3 +131,4 @@ private func previewChart(totals: [Int], completed: [Int]) -> WeeklyChartViewMod
     )
     .padding()
 }
+//

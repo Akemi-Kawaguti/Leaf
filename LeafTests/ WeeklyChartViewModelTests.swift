@@ -72,3 +72,4 @@ struct WeeklyChartEmptyStateTests {
         #expect(chart.isEmptyWeek == false)
     }
 }
+//
