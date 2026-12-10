@@ -120,10 +120,13 @@ struct MembersSectionView: View {
                 showsDeleteConfirmation = true
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis")
                 .font(.title2)
                 .accessibilityLabel("Opções de membros")
         }
+        .frame(width: 44, height: 44)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive())
     }
     
     /// The hint shown during the removal mode, with a button to end it.
