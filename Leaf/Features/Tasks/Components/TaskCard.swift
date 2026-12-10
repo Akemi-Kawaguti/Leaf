@@ -9,6 +9,8 @@ import SwiftUI
 
 /// A square post-it card for a task, colored with the creator's color.
 struct TaskCard: View {
+    
+    @Environment(\.colorScheme) var colorScheme
 
     /// The task title.
     let title: String
@@ -25,24 +27,20 @@ struct TaskCard: View {
 
     private let cornerRadius: CGFloat = 18
 
-    /// The color of the texts. The card background is always a light post-it color,
-    /// so the text stays black in dark mode too (`.primary` would turn white).
-    private let textColor = Color.black
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
 
             Text(title)
                 .font(.custom("Grandstander", size: 16))
-                .foregroundStyle(textColor)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                 .lineLimit(2)
 
             Text(date)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(textColor)
+                .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(.white.opacity(0.55))
+                .background(colorScheme == .light ? Color.white.opacity(0.55) : Color.black.opacity(0.55))
                 .clipShape(Capsule())
 
             Spacer(minLength: 0)
@@ -63,7 +61,7 @@ struct TaskCard: View {
 
                     Text(memberName)
                         .font(.custom("Grandstander", size: 10))
-                        .foregroundStyle(textColor)
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
                         .lineLimit(1)
                 }
             }
