@@ -57,6 +57,16 @@ final class FakeTaskRepository: TaskRepositoryProtocol {
             failureCount: pendingResult.failureCount + completedResult.failureCount
         )
     }
+    
+    func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int) {
+        if let listError { throw listError }
+
+        return (
+            pending: pendingResult.tasks,
+            completed: completedResult.tasks,
+            failureCount: pendingResult.failureCount + completedResult.failureCount
+        )
+    }
 
     func listPendingTasks(for day: Date, timeZone: TimeZone) async throws -> (tasks: [CKRecord], failureCount: Int) {
         if let listError { throw listError }

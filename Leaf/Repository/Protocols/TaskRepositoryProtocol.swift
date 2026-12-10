@@ -64,6 +64,8 @@ protocol TaskRepositoryProtocol {
     ///   propagated to the caller.
     func listTasks() async throws -> (tasks: [CKRecord], failureCount: Int)
     
+    func listTaskOverview(on day: Date, timeZone: TimeZone) async throws -> (pending: [CKRecord], completed: [CKRecord], failureCount: Int)
+    
     /// Lists household tasks that are pending for a calendar day.
     ///
     /// Scheduled and repeating tasks are checked against that day's occurrences.
