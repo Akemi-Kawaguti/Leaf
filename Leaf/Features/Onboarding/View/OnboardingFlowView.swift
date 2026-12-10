@@ -20,66 +20,71 @@ private enum OnboardingEntry {
 
 struct OnboardingFlowView: View {
     let onFinish: (MainTab) -> Void
-
+    
     @State private var entry: OnboardingEntry = .loading
     @State private var path: [OnboardingRoute] = []
     @State private var setupResult: HouseholdSetupResult?
     @State private var isSubmitting = false
     @State private var submissionError: String?
     @State private var refreshID = UUID()
-
+    
     private let tasks = CloudKitTaskRepository()
     private let households = CloudKitHouseholdRepository()
     private let residents = CloudKitResidentRepository()
     private let resolver = CloudKitHouseholdContextResolver()
     private let draftStore = UserDefaultsOnboardingDraftStore()
     private let coordinator = HouseholdSetupCoordinator.shared
-
+    
     var body: some View {
         NavigationStack(path: $path) {
-            entryView
-                .navigationDestination(for: OnboardingRoute.self) { route in
-                    switch route {
-                    case .tasksIntro:
-                        OnboardingAnimation {
-                            path.append(.resultsIntro)
-                        }
-
-                    case .resultsIntro:
-                        ResultsOnboardingIntro(onResults: {
-                            path.append(.ownerProfile)
-                        })
-                    case .ownerProfile:
-                        profile(for: .owner)
-
-                    case .participantProfile:
-                        profile(for: .participant)
-
-                    case .addMembers:
-                        if let result = setupResult {
-                            AddMembersView(
-                                repository: tasks,
-                                creatorName: result.resident.name,
-                                creatorFace: result.resident.face,
-                                draftStore: draftStore,
-                                loadOtherResidents: {
-                                    let profiles = try await residents.fetchAllResidents(
-                                        householdID: result.household.id,
-                                        in: result.context
-                                    )
-
-                                    return profiles
-                                        .filter { $0.id != result.resident.id }
-                                        .sorted {
-                                            $0.name.localizedCaseInsensitiveCompare($1.name)
+            ZStack {
+                Color.appBg
+                    .ignoresSafeArea()
+                
+                entryView
+                    .navigationDestination(for: OnboardingRoute.self) { route in
+                        switch route {
+                        case .tasksIntro:
+                            OnboardingAnimation {
+                                path.append(.resultsIntro)
+                            }
+                            
+                        case .resultsIntro:
+                            ResultsOnboardingIntro(onResults: {
+                                path.append(.ownerProfile)
+                            })
+                        case .ownerProfile:
+                            profile(for: .owner)
+                            
+                        case .participantProfile:
+                            profile(for: .participant)
+                            
+                        case .addMembers:
+                            if let result = setupResult {
+                                AddMembersView(
+                                    repository: tasks,
+                                    creatorName: result.resident.name,
+                                    creatorFace: result.resident.face,
+                                    draftStore: draftStore,
+                                    loadOtherResidents: {
+                                        let profiles = try await residents.fetchAllResidents(
+                                            householdID: result.household.id,
+                                            in: result.context
+                                        )
+                                        
+                                        return profiles
+                                            .filter { $0.id != result.resident.id }
+                                            .sorted {
+                                                $0.name.localizedCaseInsensitiveCompare($1.name)
                                                 == .orderedAscending
-                                        }
-                                },
-                                onFinish: { onFinish(.tasks) }
-                            )
+                                            }
+                                    },
+                                    onFinish: { onFinish(.tasks) }
+                                )
+                            }
                         }
                     }
-                }
+            }
         }
         .task(id: refreshID) {
             await restore()
@@ -103,44 +108,39 @@ struct OnboardingFlowView: View {
             Text(submissionError ?? "")
         }
     }
-
+    
     @ViewBuilder
     private var entryView: some View {
         switch entry {
         case .loading:
             ProgressView("Verificando residência…")
-
+            
         case .host:
             WelcomeView {
                 path.append(.tasksIntro)
             }
-
+            
         case .guest(let name, let face):
-            ZStack {
-                Color.appBg
-                    .ignoresSafeArea()
+            VStack(spacing: 24) {
+                Spacer()
                 
-                VStack(spacing: 24) {
-                    Spacer()
-
-                    Text("\(name) te convidou para a sua residência")
-                        .font(AppFont.largeTitle)
-                        .multilineTextAlignment(.center)
-
-                    ProfilePhoto(imageName: face.assetName)
-
-                    Text(name)
-                        .font(.headline)
-
-                    Spacer()
-
-                    ComponentButton(textButton: "Crie seu perfil") {
-                        path.append(.participantProfile)
-                    }
+                Text("\(name) te convidou para a sua residência")
+                    .font(AppFont.largeTitle)
+                    .multilineTextAlignment(.center)
+                
+                ProfilePhoto(imageName: face.assetName)
+                
+                Text(name)
+                    .font(.headline)
+                
+                Spacer()
+                
+                ComponentButton(textButton: "Crie seu perfil") {
+                    path.append(.participantProfile)
                 }
-                .padding()
             }
-
+            .padding()
+            
         case .waiting:
             ContentUnavailableView {
                 Label("Aguardando a residência", systemImage: "house")
@@ -151,7 +151,7 @@ struct OnboardingFlowView: View {
                     refreshID = UUID()
                 }
             }
-
+            
         case .failed(let message):
             ContentUnavailableView {
                 Label("Não foi possível abrir a residência", systemImage: "house")
@@ -164,17 +164,17 @@ struct OnboardingFlowView: View {
             }
         }
     }
-
+    
     private func profile(for role: HouseholdRole) -> some View {
         CreateProfileView(
             draftStore: draftStore,
             continueTitle: role == .owner
-                ? "Adicionar membros"
-                : "Entrar na residência"
+            ? "Adicionar membros"
+            : "Entrar na residência"
         ) { _, _ in
             guard !isSubmitting else { return }
             isSubmitting = true
-
+            
             Task {
                 await submitProfile(for: role)
             }
@@ -189,7 +189,7 @@ struct OnboardingFlowView: View {
             }
         }
     }
-
+    
     @MainActor
     private func restore() async {
         do {
@@ -198,28 +198,28 @@ struct OnboardingFlowView: View {
                 entry = .host
                 return
             }
-
+            
             let household = try await households.fetchHousehold(in: context)
             let resident = try await residents.fetchCurrentResident(in: context)
             try Task.checkCancellation()
-
+            
             if let household, let resident, resident.householdID == household.id {
                 onFinish(.home)
                 return
             }
-
+            
             if context.database.databaseScope == .private {
                 // O host já iniciou a configuração e pode retomá-la no perfil.
                 entry = .host
                 path = [.tasksIntro, .resultsIntro, .ownerProfile]
                 return
             }
-
+            
             guard let household else {
                 entry = .waiting
                 return
             }
-
+            
             // O ID do administrador aponta para o perfil Leaf de quem convidou.
             let admin: CKRecord
             do {
@@ -231,48 +231,48 @@ struct OnboardingFlowView: View {
                 entry = .waiting
                 return
             }
-
+            
             try Task.checkCancellation()
-
+            
             guard let name = admin["name"] as? String,
                   let avatar = admin["avatar"] as? String,
                   let face = Face(rawValue: avatar) else {
                 entry = .failed("O perfil de quem convidou está incompleto.")
                 return
             }
-
+            
             entry = .guest(name: name, face: face)
         } catch {
             guard !Task.isCancelled else { return }
             entry = .failed(error.leafMessage)
         }
     }
-
+    
     @MainActor
     private func submitProfile(for role: HouseholdRole) async {
         defer { isSubmitting = false }
-
+        
         do {
             guard var draft = draftStore.load(), draft.resident.isComplete else {
                 submissionError = "Preencha o nome e escolha uma carinha."
                 return
             }
-
+            
             if role == .owner {
                 let name = draft.householdName?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-
+                
                 if name.isEmpty {
                     draft.householdName = "Minha residência"
                     draftStore.save(draft)
                 }
-
+                
                 try await tasks.createHousehold()
             }
-
+            
             let status = try await coordinator.resume()
             try Task.checkCancellation()
-
+            
             switch status {
             case .completed(let result):
                 guard result.role == role else {
@@ -280,12 +280,12 @@ struct OnboardingFlowView: View {
                     refreshID = UUID()
                     return
                 }
-
+                
                 if result.role == .owner {
                     // Se voltou de "Adicione Membros" e editou o perfil,
                     // resume() recupera o residente que já existe.
                     var profile = result.resident
-
+                    
                     if profile.name != draft.resident.name ||
                         profile.avatar != draft.resident.avatar ||
                         profile.color != draft.resident.color {
@@ -294,7 +294,7 @@ struct OnboardingFlowView: View {
                             in: result.context
                         )
                     }
-
+                    
                     setupResult = HouseholdSetupResult(
                         role: result.role,
                         context: result.context,
@@ -305,14 +305,14 @@ struct OnboardingFlowView: View {
                 } else {
                     onFinish(.tasks)
                 }
-
+                
             case .waitingForOwner:
                 path = []
                 entry = .waiting
-
+                
             case .needsInput:
                 submissionError = "Ainda faltam dados para concluir o perfil ou a residência."
-
+                
             case .noHousehold:
                 submissionError = "A residência não está disponível nesta conta do iCloud."
             }
