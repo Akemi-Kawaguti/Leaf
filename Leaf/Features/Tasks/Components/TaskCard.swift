@@ -25,17 +25,21 @@ struct TaskCard: View {
 
     private let cornerRadius: CGFloat = 18
 
+    /// The color of the texts. The card background is always a light post-it color,
+    /// so the text stays black in dark mode too (`.primary` would turn white).
+    private let textColor = Color.black
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
 
             Text(title)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(.primary)
+                .font(.custom("Grandstander", size: 16))
+                .foregroundStyle(textColor)
                 .lineLimit(2)
 
             Text(date)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.primary)
+                .foregroundStyle(textColor)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .background(.white.opacity(0.55))
@@ -58,8 +62,8 @@ struct TaskCard: View {
                         .frame(width: 36, height: 36)
 
                     Text(memberName)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.custom("Grandstander", size: 10))
+                        .foregroundStyle(textColor)
                         .lineLimit(1)
                 }
             }
@@ -87,4 +91,17 @@ struct TaskCard: View {
         memberColor: "postItPink"
     )
     .padding()
+}
+
+#Preview("Escuro") {
+    TaskCard(
+        title: "Lavar a louça",
+        date: "13 dez. 2026",
+        icon: "Dish",
+        memberName: "Sarah",
+        memberAvatar: "Avatar7",
+        memberColor: "postItYellow"
+    )
+    .padding()
+    .preferredColorScheme(.dark)
 }
