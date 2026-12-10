@@ -116,26 +116,30 @@ struct OnboardingFlowView: View {
             }
 
         case .guest(let name, let face):
-            VStack(spacing: 24) {
-                Spacer()
+            ZStack {
+                Color.appBg
+                    .ignoresSafeArea()
+                
+                VStack(spacing: 24) {
+                    Spacer()
 
-                Text("\(name) te convidou para a sua residência")
-                    .font(AppFont.largeTitle)
-                    .multilineTextAlignment(.center)
+                    Text("\(name) te convidou para a sua residência")
+                        .font(AppFont.largeTitle)
+                        .multilineTextAlignment(.center)
 
-                ProfilePhoto(imageName: face.assetName)
+                    ProfilePhoto(imageName: face.assetName)
 
-                Text(name)
-                    .font(.headline)
+                    Text(name)
+                        .font(.headline)
 
-                Spacer()
+                    Spacer()
 
-                ComponentButton(textButton: "Crie seu perfil") {
-                    path.append(.participantProfile)
+                    ComponentButton(textButton: "Crie seu perfil") {
+                        path.append(.participantProfile)
+                    }
                 }
+                .padding()
             }
-            .padding()
-            .background(Color("appBg"))
 
         case .waiting:
             ContentUnavailableView {
