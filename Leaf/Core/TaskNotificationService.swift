@@ -81,7 +81,6 @@ final class TaskNotificationService {
         } while needsAnotherRefresh
     }
 
-    // MARK: - Refresh
 
     private func performRefresh() async {
         do {
@@ -105,7 +104,6 @@ final class TaskNotificationService {
         }
     }
 
-    // MARK: - Household events
 
     /// Reads the zone changes since the last saved token and announces the new ones.
     ///
@@ -239,7 +237,6 @@ final class TaskNotificationService {
         return try? await context.database.record(for: id)
     }
 
-    // MARK: - Reminders
 
     /// Replaces the reminders of the current user's tasks.
     private func scheduleReminders(
@@ -327,7 +324,6 @@ final class TaskNotificationService {
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
-    // MARK: - Helpers
 
     /// Shows a notification right away.
     private func post(id: String, title: String, body: String) async {
