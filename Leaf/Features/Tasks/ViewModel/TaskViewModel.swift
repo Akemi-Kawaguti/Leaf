@@ -44,6 +44,38 @@ final class TaskViewModel {
     private let pendingOnly: Bool
     private var recentDays: [(day: Date, tasks: [CKRecord])] = []
     private var recentCreations: [(record: CKRecord, savedAt: Date)] = []
+    
+    private struct RecentCompletion {
+        let task: CKRecord
+        let occurrenceDate: Date
+        let confirmedAt: Date
+    }
+
+    private var recentCompletions: [RecentCompletion] = []
+
+    private func isSameHouseholdDay(_ first: Date, _ second: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(first, inSameDayAs: second)
+    }
+
+    private func applies(_ completion: RecentCompletion, to day: Date) -> Bool {
+        let task = completion.task
+        let repeatDays = task["repeatDays"] as? [String] ?? []
+
+        if showsAllTasks && repeatDays.isEmpty {
+            return true
+        }
+
+        if pendingOnly && repeatDays.isEmpty && task["scheduledDate"] == nil {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            return calendar.startOfDay(for: day)
+                >= calendar.startOfDay(for: completion.occurrenceDate)
+        }
+
+        return isSameHouseholdDay(completion.occurrenceDate, day)
+    }
 
     func didCreateTask(_ record: CKRecord) {
         guard showsAllTasks else { return }
@@ -210,6 +242,27 @@ final class TaskViewModel {
 
             guard latestLoadID == loadID else { return }
             try Task.checkCancellation()
+            
+            let cutoff = Date.now.addingTimeInterval(-60)
+            let serverCompletedIDs = Set(result.completed.map(\.recordID))
+
+            recentCompletions.removeAll { completion in
+                completion.confirmedAt < cutoff
+                    || (applies(completion, to: day)
+                        && serverCompletedIDs.contains(completion.task.recordID))
+            }
+
+            let localCompletions = recentCompletions.filter { applies($0, to: day) }
+            let localCompletedIDs = Set(localCompletions.map { $0.task.recordID })
+
+            let mergedPending = pendingAfterReload(
+                result.pending,
+                completed: result.completed
+            ).filter { !localCompletedIDs.contains($0.recordID) }
+
+            let mergedCompleted: [CKRecord] = pendingOnly
+                ? []
+                : localCompletions.map(\.task) + result.completed
 
             if pendingOnly {
                 var calendar = Calendar(identifier: .gregorian)
@@ -219,7 +272,7 @@ final class TaskViewModel {
                 recentDays.removeAll { $0.day == key }
 
                 if result.failureCount == 0 {
-                    recentDays.append((key, result.pending))
+                    recentDays.append((key, mergedPending))
 
                     if recentDays.count > 7 {
                         recentDays.removeFirst()
@@ -227,11 +280,8 @@ final class TaskViewModel {
                 }
             }
 
-            pendingTasks = pendingAfterReload(
-                result.pending,
-                completed: result.completed
-            )
-            completedTasks = result.completed
+            pendingTasks = mergedPending
+            completedTasks = mergedCompleted
             failureCount = result.failureCount
         } catch {
             guard latestLoadID == loadID, !Task.isCancelled else { return }
@@ -244,6 +294,7 @@ final class TaskViewModel {
                 pendingTasks = []
                 completedTasks = []
                 recentCreations.removeAll()
+                recentCompletions.removeAll()
             }
 
             loadError = error
@@ -255,34 +306,60 @@ final class TaskViewModel {
     /// - Returns: `true` if the task was completed, `false` if the user cannot
     ///   manage it, if it is already busy, or if the request failed. In that case,
     ///   ``mutationError`` describes the failure.
-    func complete(_ task: CKRecord) async -> Bool {
-        guard canManage(task),
-              busyTaskIDs.insert(task.recordID).inserted else {
+    func complete(_ task: CKRecord,onConfirmed: () -> Void = {}) async -> Bool {
+        let id = task.recordID
+
+        guard canManage(task), busyTaskIDs.insert(id).inserted else {
             return false
         }
-        
-        let occurrenceDate = showsAllTasks ? Date.now : selectedDay
+
+        defer { busyTaskIDs.remove(id) }
+
+        let requestedDate = showsAllTasks ? Date.now : selectedDay
         mutationError = nil
-        
+
         do {
-            _ = try await repository.completeTask(
-                id: task.recordID,
-                occurrenceDate: occurrenceDate,
+            let saved = try await repository.completeTask(
+                id: id,
+                occurrenceDate: requestedDate,
                 timeZone: timeZone
             )
+
+            // Se a ocorrência já existia, o repositório devolve o registro
+            // existente. Nesse caso, vale a data que está no CloudKit.
+            let occurrenceDate = saved["occurrenceDate"] as? Date ?? requestedDate
+            let confirmation = RecentCompletion(
+                task: task,
+                occurrenceDate: occurrenceDate,
+                confirmedAt: .now
+            )
+
+            recentCreations.removeAll { $0.record.recordID == id }
+            recentCompletions.removeAll {
+                $0.task.recordID == id
+                    && isSameHouseholdDay($0.occurrenceDate, occurrenceDate)
+            }
+            recentCompletions.insert(confirmation, at: 0)
+            invalidateDayCache()
+
+            let visibleDay = showsAllTasks ? Date.now : selectedDay
+
+            if applies(confirmation, to: visibleDay) {
+                pendingTasks.removeAll { $0.recordID == id }
+
+                if !pendingOnly {
+                    completedTasks.removeAll { $0.recordID == id }
+                    completedTasks.insert(task, at: 0)
+                }
+            }
+
+            onConfirmed()
+            await reload()
+            return true
         } catch {
             mutationError = error
-            busyTaskIDs.remove(task.recordID)
             return false
         }
-        
-        recentCreations.removeAll { $0.record.recordID == task.recordID }
-        
-        invalidateDayCache()
-        
-        await reload()
-        busyTaskIDs.remove(task.recordID)
-        return true
     }
     
     /// Deletes a task, then reloads the tasks.
@@ -316,6 +393,8 @@ final class TaskViewModel {
         do {
             let deletedID = try await repository.deleteTask(id: task.recordID)
             recentCreations.removeAll { $0.record.recordID == deletedID }
+            
+            recentCompletions.removeAll { $0.task.recordID == deletedID }
 
             pendingTasks.removeAll { $0.recordID == deletedID }
             completedTasks.removeAll { $0.recordID == deletedID }
