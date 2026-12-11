@@ -100,10 +100,29 @@ struct SheetTaskDetail: View {
                 }
 
                 if canManage && !task.isCompleted {
-                    ComponentButton(textButton: "Concluir tarefa") {
-                        onComplete()
+                    Button(action: onComplete) {
+                        HStack(spacing: 8) {
+                            if isBusy {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(.white)
+                            }
+
+                            Text(isBusy ? "Concluindo…" : "Concluir tarefa")
+                                .font(.system(size: 14, weight: .medium))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 40)
+                        .glassEffect(
+                            .regular.tint(Color("AccentColor")),
+                            in: Capsule()
+                        )
                     }
+                    .buttonStyle(.plain)
+                    .frame(width: 298, height: 40)
                     .disabled(isBusy)
+                    .accessibilityLabel(isBusy ? "Concluindo tarefa" : "Concluir tarefa")
                 }
             }
             .padding(.horizontal, 24)
