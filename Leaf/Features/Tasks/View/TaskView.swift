@@ -476,8 +476,9 @@ private struct TaskListContent: View {
             onEdit: { showEditTask = true },
             onComplete: {
                 Task {
-                    if await model.complete(task) {
+                    _ = await model.complete(task) {
                         selectedCard = nil
+
                         if mode == .tasks {
                             selectedSection = .completed
                         }
